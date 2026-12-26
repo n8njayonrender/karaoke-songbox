@@ -270,6 +270,79 @@
               </div>
             </div>
 
+            <!-- External Karaoke Video / Source Linker Panel (for catalog tracks like Air Supply or YouTube imports) -->
+            <div id="external-stage-panel" class="hidden border-b border-[var(--border)] bg-[var(--content)]">
+              <!-- Active YouTube / Video Embed Container -->
+              <div id="ext-video-wrap" class="hidden">
+                <div class="relative w-full aspect-video bg-black">
+                  <iframe id="ext-youtube-iframe" class="hidden w-full h-full border-0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allowfullscreen title="Karaoke video player"></iframe>
+                  <video id="ext-local-video" class="hidden w-full h-full" controls playsinline></video>
+                </div>
+                <div class="px-4 py-2.5 border-t border-[var(--border)] bg-[var(--card)] flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div class="flex items-center gap-2 text-[var(--muted-foreground)]">
+                    <span id="ext-source-badge" class="px-2 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">YouTube Karaoke</span>
+                    <button id="btn-ext-change-source" type="button" class="text-[var(--link)] hover:underline">Change source</button>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <button id="btn-ext-finish-next" type="button" class="px-3 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 font-semibold">Finish &amp; Next Song</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Connect / Link Karaoke Source Setup View -->
+              <div id="ext-setup-wrap" class="stage-surface px-4 sm:px-8 py-6 sm:py-8 flex flex-col items-center justify-center text-center">
+                <div class="max-w-lg w-full space-y-4">
+                  <div>
+                    <div id="ext-setup-meta" class="text-xs font-mono uppercase tracking-wider text-[var(--muted-foreground)]">Air Supply • 1980 • 112 BPM • C Maj</div>
+                    <h3 id="ext-setup-title" class="mt-1 text-lg sm:text-2xl font-bold tracking-tight">All Out of Love</h3>
+                    <p class="mt-1 text-xs text-[var(--muted-foreground)]">
+                      Connect a YouTube karaoke video (saved for future sessions &amp; shareable) or load your own MP3/MP4 + <code class="font-mono">.lrc</code> file.
+                    </p>
+                  </div>
+
+                  <!-- Step 1: YouTube Karaoke Search + Paste -->
+                  <div class="p-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] space-y-2.5 text-left">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <span class="text-xs font-semibold text-[var(--foreground)]">YouTube Karaoke Video</span>
+                      <a id="ext-yt-search-link" href="https://www.youtube.com/results?search_query=Air+Supply+karaoke" target="_blank" rel="noopener noreferrer"
+                        class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--secondary)] text-xs font-medium text-[var(--link)]">
+                        <span>Search YouTube Karaoke ↗</span>
+                      </a>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <input id="ext-yt-input" type="text" placeholder="Paste YouTube URL or 11-char video ID..."
+                        class="flex-1 min-w-0 px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
+                      <button id="btn-ext-load-yt" type="button"
+                        class="px-3 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 text-xs font-semibold shrink-0">
+                        Play Video
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Step 2: Local MP3/MP4 + LRC File Attach -->
+                  <div class="p-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] space-y-2.5 text-left">
+                    <div class="text-xs font-semibold text-[var(--foreground)]">Or Load Local Karaoke Media</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <label class="block text-xs">
+                        <span class="text-[var(--muted-foreground)] block mb-1">Audio / Video (MP3, WAV, MP4)</span>
+                        <input id="ext-local-media-file" type="file" accept="audio/*,video/*"
+                          class="w-full text-xs text-[var(--muted-foreground)] file:mr-2 file:py-1 file:px-2 file:rounded file:border file:border-[var(--border)] file:bg-[var(--content)] file:text-[var(--foreground)] file:text-xs" />
+                      </label>
+                      <label class="block text-xs">
+                        <span class="text-[var(--muted-foreground)] block mb-1">Optional Synced Lyrics (.lrc)</span>
+                        <input id="ext-local-lrc-file" type="file" accept=".lrc,.txt"
+                          class="w-full text-xs text-[var(--muted-foreground)] file:mr-2 file:py-1 file:px-2 file:rounded file:border file:border-[var(--border)] file:bg-[var(--content)] file:text-[var(--foreground)] file:text-xs" />
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Synth / LRC Stage Wrapper -->
+            <div id="synth-stage-wrap">
             <!-- Pitch Guide Melody Ribbon Canvas -->
             <div class="relative border-b border-[var(--border)] bg-[var(--content)]">
               <div class="flex items-center justify-between px-3 py-1.5 text-xs text-[var(--muted-foreground)] border-b border-[var(--card-border)]">
@@ -352,7 +425,7 @@
             </div>
 
             <!-- Transport & Progress Controls -->
-            <div class="px-4 py-3 border-t border-[var(--border)] bg-[var(--card)] space-y-3">
+            <div id="synth-transport-wrap" class="px-4 py-3 border-t border-[var(--border)] bg-[var(--card)] space-y-3">
               <!-- Scrub Bar -->
               <div class="flex items-center gap-3">
                 <span id="time-elapsed" class="text-xs font-mono tabular-nums text-[var(--muted-foreground)] w-10 text-right">0:00</span>
@@ -416,6 +489,7 @@
                   </button>
                 </div>
               </div>
+            </div>
             </div>
           </div>
 
@@ -715,16 +789,29 @@
           </div>
 
           <label class="space-y-1 block">
-            <span class="font-medium text-[var(--muted-foreground)]">Lyrics (one line per phrase) *</span>
-            <textarea id="custom-lyrics" rows="5" required placeholder="Type or paste lines here&#10;Each line syncs to 1 musical bar&#10;And plays with a live guide melody&#10;Ready for your next karaoke night"
-              class="w-full px-2.5 py-2 rounded-md border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] resize-y"></textarea>
+            <span class="font-medium text-[var(--muted-foreground)]">Optional YouTube Karaoke URL / Video ID</span>
+            <input id="custom-youtube-url" type="text" placeholder="https://www.youtube.com/watch?v=... (plays video directly on stage)"
+              class="w-full px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
           </label>
 
           <label class="space-y-1 block">
-            <span class="font-medium text-[var(--muted-foreground)]">Optional Local Backing Audio (MP3 / WAV / OGG)</span>
-            <input id="custom-audio-file" type="file" accept="audio/*"
-              class="w-full text-xs text-[var(--muted-foreground)] file:mr-2 file:py-1 file:px-2.5 file:rounded-md file:border file:border-[var(--border)] file:bg-[var(--content)] file:text-[var(--foreground)] file:text-xs" />
+            <span class="font-medium text-[var(--muted-foreground)]">Lyrics or .LRC Timestamps (optional if YouTube URL provided)</span>
+            <textarea id="custom-lyrics" rows="4" placeholder="[00:12.00] Supports .lrc timestamps or plain lines&#10;Each plain line syncs to a musical bar&#10;Or paste a YouTube karaoke URL above"
+              class="w-full px-2.5 py-2 rounded-md border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] resize-y"></textarea>
           </label>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <label class="space-y-1 block">
+              <span class="font-medium text-[var(--muted-foreground)]">Optional Local Audio / Video</span>
+              <input id="custom-audio-file" type="file" accept="audio/*,video/*"
+                class="w-full text-xs text-[var(--muted-foreground)] file:mr-2 file:py-1 file:px-2 file:rounded-md file:border file:border-[var(--border)] file:bg-[var(--content)] file:text-[var(--foreground)] file:text-xs" />
+            </label>
+            <label class="space-y-1 block">
+              <span class="font-medium text-[var(--muted-foreground)]">Optional .LRC Lyrics File</span>
+              <input id="custom-lrc-file" type="file" accept=".lrc,.txt"
+                class="w-full text-xs text-[var(--muted-foreground)] file:mr-2 file:py-1 file:px-2 file:rounded-md file:border file:border-[var(--border)] file:bg-[var(--content)] file:text-[var(--foreground)] file:text-xs" />
+            </label>
+          </div>
 
           <div class="pt-2 border-t border-[var(--border)] flex items-center justify-end gap-2">
             <button id="btn-cancel-add-song" type="button" class="px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--secondary)] font-medium">Cancel</button>
@@ -1104,6 +1191,102 @@
       })
     ];
 
+    function parseYouTubeId(input) {
+      if (!input) return null;
+      const trimmed = String(input).trim();
+      if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+      try {
+        const u = new URL(trimmed.startsWith('http') ? trimmed : `https://${trimmed}`);
+        if (u.hostname.includes('youtu.be')) {
+          const id = u.pathname.replace(/^\/+/, '').split('/')[0];
+          return /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
+        }
+        const v = u.searchParams.get('v');
+        if (v && /^[a-zA-Z0-9_-]{11}$/.test(v)) return v;
+        const m = /\/(?:embed|shorts|live)\/([a-zA-Z0-9_-]{11})/.exec(u.pathname);
+        if (m) return m[1];
+      } catch {}
+      return null;
+    }
+
+    function parseLrcToLines(lrcText, bpm) {
+      const bps = (bpm || 100) / 60;
+      const entries = [];
+      String(lrcText || '').split(/\r?\n/).forEach(raw => {
+        const tagRegex = /\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g;
+        const times = [];
+        let m;
+        while ((m = tagRegex.exec(raw)) !== null) {
+          const mins = parseInt(m[1], 10);
+          const secs = parseInt(m[2], 10);
+          const frac = m[3] ? parseInt(m[3].padEnd(3, '0'), 10) / 1000 : 0;
+          times.push(mins * 60 + secs + frac);
+        }
+        const text = raw.replace(tagRegex, '').trim();
+        if (times.length && text) {
+          times.forEach(t => entries.push({ timeSec: t, text }));
+        }
+      });
+      entries.sort((a, b) => a.timeSec - b.timeSec);
+      if (!entries.length) return null;
+      const lines = entries.map((entry, idx) => {
+        const startBeat = entry.timeSec * bps;
+        const nextSec = idx + 1 < entries.length ? entries[idx + 1].timeSec : entry.timeSec + 4;
+        const lineDurBeats = Math.max(1.5, Math.min(16, (nextSec - entry.timeSec) * bps));
+        const tokens = entry.text.split(/\s+/).filter(Boolean);
+        const wDur = lineDurBeats / Math.max(1, tokens.length);
+        let cur = startBeat;
+        const words = tokens.map(tok => {
+          const w = { text: tok, beat: cur, dur: wDur, midi: null };
+          cur += wDur;
+          return w;
+        });
+        return { section: 'Synced Lyrics (.LRC)', startBeat, endBeat: cur, words };
+      });
+      const lastEnd = lines[lines.length - 1].endBeat + 4;
+      return { lines, totalBeats: Math.max(32, lastEnd) };
+    }
+
+    function buildExternalSong(spec) {
+      const bpm = spec.bpm || 100;
+      const totalBeats = Math.round(((spec.durationSec || 240) * bpm) / 60);
+      return {
+        code: spec.code,
+        title: spec.title,
+        artist: spec.artist,
+        year: spec.year || null,
+        genre: spec.genre || 'Ballad',
+        lang: spec.lang || 'English',
+        bpm,
+        beatsPerBar: 4,
+        keyRoot: spec.keyRoot ?? 0,
+        keyQuality: spec.keyQuality || 'Maj',
+        difficulty: spec.difficulty || 'Medium',
+        style: 'ballad',
+        chords: [],
+        lines: [],
+        melodyEvents: [],
+        totalBeats,
+        requiresSource: true,
+        custom: !!spec.custom,
+        audioUrl: spec.audioUrl || null,
+        videoUrl: spec.videoUrl || null
+      };
+    }
+
+    const AIR_SUPPLY_SONGS = [
+      buildExternalSong({ code: '20101', title: 'All Out of Love', artist: 'Air Supply', year: 1980, genre: 'Soft Rock', bpm: 112, keyRoot: 0, keyQuality: 'Maj', difficulty: 'Showstopper', durationSec: 242 }),
+      buildExternalSong({ code: '20102', title: 'Making Love Out of Nothing at All', artist: 'Air Supply', year: 1983, genre: 'Ballad', bpm: 64, keyRoot: 7, keyQuality: 'Maj', difficulty: 'Showstopper', durationSec: 342 }),
+      buildExternalSong({ code: '20103', title: 'Lost in Love', artist: 'Air Supply', year: 1980, genre: 'Soft Rock', bpm: 108, keyRoot: 7, keyQuality: 'Maj', difficulty: 'Medium', durationSec: 232 }),
+      buildExternalSong({ code: '20104', title: 'Even the Nights Are Better', artist: 'Air Supply', year: 1982, genre: 'Soft Rock', bpm: 114, keyRoot: 2, keyQuality: 'Maj', difficulty: 'Medium', durationSec: 236 }),
+      buildExternalSong({ code: '20105', title: 'The One That You Love', artist: 'Air Supply', year: 1981, genre: 'Ballad', bpm: 94, keyRoot: 5, keyQuality: 'Maj', difficulty: 'Medium', durationSec: 258 }),
+      buildExternalSong({ code: '20106', title: 'Every Woman in the World', artist: 'Air Supply', year: 1980, genre: 'Ballad', bpm: 76, keyRoot: 10, keyQuality: 'Maj', difficulty: 'Easy', durationSec: 213 }),
+      buildExternalSong({ code: '20107', title: 'Here I Am (Just When I Thought I Was Over You)', artist: 'Air Supply', year: 1981, genre: 'Ballad', bpm: 84, keyRoot: 0, keyQuality: 'Maj', difficulty: 'Medium', durationSec: 229 }),
+      buildExternalSong({ code: '20108', title: 'Two Less Lonely People in the World', artist: 'Air Supply', year: 1982, genre: 'Soft Rock', bpm: 98, keyRoot: 7, keyQuality: 'Maj', difficulty: 'Easy', durationSec: 241 }),
+      buildExternalSong({ code: '20109', title: 'Goodbye', artist: 'Air Supply', year: 1993, genre: 'Ballad', bpm: 72, keyRoot: 3, keyQuality: 'Maj', difficulty: 'Showstopper', durationSec: 244 }),
+      buildExternalSong({ code: '20110', title: 'Sweet Dreams', artist: 'Air Supply', year: 1981, genre: 'Ballad', bpm: 80, keyRoot: 9, keyQuality: 'Maj', difficulty: 'Medium', durationSec: 322 })
+    ];
+
     // =========================================================================
     // 3. SAFE PERSISTENCE & APPLICATION STATE
     // =========================================================================
@@ -1116,13 +1299,24 @@
         return {};
       }
     }
+    function loadHashSources() {
+      try {
+        const m = /#sources=([^&]+)/.exec(window.location.hash || '');
+        if (!m) return {};
+        const parsed = JSON.parse(atob(decodeURIComponent(m[1])));
+        return parsed && typeof parsed === 'object' ? parsed : {};
+      } catch {
+        return {};
+      }
+    }
     function saveState() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
           favorites: Array.from(state.favorites),
           queue: state.queue,
           history: state.history.slice(0, 30),
-          customSongs: state.customSpecs
+          customSongs: state.customSpecs,
+          songSources: state.songSources
         }));
       } catch {
         // Storage unavailable in restricted sandbox; fail silently
@@ -1130,19 +1324,41 @@
     }
 
     const saved = loadSaved();
-    const customSpecs = Array.isArray(saved.customSongs) ? saved.customSpecs || saved.customSongs : [];
-    const hydratedCustom = customSpecs.map(spec => buildSong({ ...spec, custom: true }));
+    const hashSources = loadHashSources();
+    const initialSources = { ...(saved.songSources || {}) };
+    Object.keys(hashSources).forEach(code => {
+      if (typeof hashSources[code] === 'string') {
+        initialSources[code] = { ...(initialSources[code] || {}), youtubeId: hashSources[code] };
+      }
+    });
+
+    const customSpecs = Array.isArray(saved.customSongs) ? saved.customSongs : [];
+    const hydratedCustom = customSpecs.map(spec => spec.requiresSource ? buildExternalSong({ ...spec, custom: true }) : buildSong({ ...spec, custom: true }));
+    const ALL_INITIAL_SONGS = [...AIR_SUPPLY_SONGS, ...BUILTIN_SONGS, ...hydratedCustom];
+
+    // Hydrate any saved .lrc lyrics onto external songs
+    ALL_INITIAL_SONGS.forEach(s => {
+      const src = initialSources[s.code];
+      if (src && src.lrcText) {
+        const parsed = parseLrcToLines(src.lrcText, s.bpm);
+        if (parsed) {
+          s.lines = parsed.lines;
+          s.totalBeats = parsed.totalBeats;
+        }
+      }
+    });
 
     const state = {
-      songs: [...BUILTIN_SONGS, ...hydratedCustom],
+      songs: ALL_INITIAL_SONGS,
       customSpecs: customSpecs,
-      favorites: new Set(Array.isArray(saved.favorites) ? saved.favorites : ['10101', '10108']),
+      songSources: initialSources,
+      favorites: new Set(Array.isArray(saved.favorites) ? saved.favorites : ['20101', '20102', '10101']),
       queue: Array.isArray(saved.queue) ? saved.queue : [
-        { id: 'q_init_1', code: '10108', singer: 'Alex' },
-        { id: 'q_init_2', code: '10102', singer: 'Maya' }
+        { id: 'q_init_1', code: '20102', singer: 'Alex' },
+        { id: 'q_init_2', code: '20103', singer: 'Maya' }
       ],
       history: Array.isArray(saved.history) ? saved.history : [],
-      currentCode: '10101',
+      currentCode: '20101',
       currentSinger: 'Guest',
       isPlaying: false,
       currentBeat: 0,
@@ -1634,6 +1850,77 @@
       document.getElementById('live-score-chip').textContent = '0 pts';
     }
 
+    function syncExternalStage(autoPlay = false, forceSetup = false) {
+      const song = getCurrentSong();
+      const src = state.songSources[song.code] || {};
+      const extPanel = document.getElementById('external-stage-panel');
+      const synthWrap = document.getElementById('synth-stage-wrap');
+      const videoWrap = document.getElementById('ext-video-wrap');
+      const setupWrap = document.getElementById('ext-setup-wrap');
+      const ytFrame = document.getElementById('ext-youtube-iframe');
+      const localVid = document.getElementById('ext-local-video');
+      const badge = document.getElementById('ext-source-badge');
+
+      // Always stop previous external media first
+      ytFrame.src = '';
+      ytFrame.classList.add('hidden');
+      localVid.pause();
+      localVid.removeAttribute('src');
+      localVid.classList.add('hidden');
+
+      const hasYouTube = !!src.youtubeId;
+      const hasLocalVideo = !!song.videoUrl;
+      const hasLocalAudioWithLyrics = !!song.audioUrl && song.lines && song.lines.length > 0;
+      const useExternalPanel = song.requiresSource && !hasLocalAudioWithLyrics;
+
+      if (!useExternalPanel) {
+        extPanel.classList.add('hidden');
+        synthWrap.classList.remove('hidden');
+        return false;
+      }
+
+      extPanel.classList.remove('hidden');
+      synthWrap.classList.add('hidden');
+
+      const keyStr = `${NOTE_NAMES[song.keyRoot]} ${song.keyQuality}`;
+      document.getElementById('ext-setup-meta').textContent =
+        `${song.artist}${song.year ? ` • ${song.year}` : ''} • ${song.bpm} BPM • ${keyStr}`;
+      document.getElementById('ext-setup-title').textContent = song.title;
+      const query = encodeURIComponent(`${song.artist} ${song.title} karaoke`);
+      document.getElementById('ext-yt-search-link').href = `https://www.youtube.com/results?search_query=${query}`;
+      document.getElementById('ext-yt-input').value = src.youtubeId ? `https://youtu.be/${src.youtubeId}` : '';
+
+      if (!forceSetup && hasYouTube) {
+        setupWrap.classList.add('hidden');
+        videoWrap.classList.remove('hidden');
+        ytFrame.classList.remove('hidden');
+        ytFrame.src = `https://www.youtube.com/embed/${encodeURIComponent(src.youtubeId)}?autoplay=${autoPlay ? 1 : 0}&rel=0`;
+        badge.textContent = 'YouTube Karaoke';
+        return true;
+      }
+
+      if (!forceSetup && hasLocalVideo) {
+        setupWrap.classList.add('hidden');
+        videoWrap.classList.remove('hidden');
+        localVid.classList.remove('hidden');
+        localVid.src = song.videoUrl;
+        if (autoPlay) localVid.play().catch(() => {});
+        badge.textContent = 'Local Video';
+        return true;
+      }
+
+      // If local audio without .lrc was attached, still allow playing on synth stage!
+      if (!forceSetup && song.audioUrl) {
+        extPanel.classList.add('hidden');
+        synthWrap.classList.remove('hidden');
+        return false;
+      }
+
+      videoWrap.classList.add('hidden');
+      setupWrap.classList.remove('hidden');
+      return true;
+    }
+
     function loadSong(code, autoPlay = false, singerName = null) {
       pausePlayback();
       hideScoreOverlay();
@@ -1653,10 +1940,11 @@
       resetSchedulersForBeat(0);
       updateStageMetadata();
       updateMixerReadouts();
+      const handledByExternal = syncExternalStage(autoPlay, false);
       renderStageFrame();
       renderSongbook();
       renderQueue();
-      if (autoPlay) startPlayback();
+      if (autoPlay && !handledByExternal) startPlayback();
     }
 
     function playNextFromQueue(autoPlay = true) {
@@ -2135,7 +2423,7 @@
     }
 
     function renderGenreFilters() {
-      const genres = ['All', 'Favorites', ...Array.from(new Set(state.songs.map(s => s.genre)))];
+      const genres = ['All', 'Air Supply', 'Favorites', ...Array.from(new Set(state.songs.map(s => s.genre)))];
       const container = document.getElementById('genre-filters');
       container.innerHTML = genres.map(g => {
         const active = state.selectedGenre === g;
@@ -2150,7 +2438,8 @@
       const q = state.searchQuery.trim().toLowerCase();
       let list = state.songs.filter(s => {
         if (state.selectedGenre === 'Favorites' && !state.favorites.has(s.code)) return false;
-        if (state.selectedGenre !== 'All' && state.selectedGenre !== 'Favorites' && s.genre !== state.selectedGenre) return false;
+        if (state.selectedGenre === 'Air Supply' && s.artist.toLowerCase() !== 'air supply') return false;
+        if (state.selectedGenre !== 'All' && state.selectedGenre !== 'Favorites' && state.selectedGenre !== 'Air Supply' && s.genre !== state.selectedGenre) return false;
         if (!q) return true;
         return s.code.includes(q) || s.title.toLowerCase().includes(q) || s.artist.toLowerCase().includes(q) || s.genre.toLowerCase().includes(q);
       });
@@ -2177,6 +2466,13 @@
         const isFav = state.favorites.has(s.code);
         const durSec = formatTime((s.totalBeats / s.bpm) * 60);
         const keyStr = `${NOTE_NAMES[s.keyRoot]} ${s.keyQuality}`;
+        const src = state.songSources[s.code] || {};
+        const hasMedia = !!(src.youtubeId || s.videoUrl || s.audioUrl);
+        const sourceBadge = s.requiresSource
+          ? (hasMedia
+              ? `<span class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--success)] font-mono text-xs shrink-0">Ready</span>`
+              : `<span class="px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)] font-mono text-xs shrink-0">YT / Media</span>`)
+          : '';
         return `
           <div class="group p-2.5 rounded-lg border ${isCurrent ? 'border-[var(--primary)] bg-[var(--secondary)]/60' : 'border-[var(--card-border)] bg-[var(--content)] hover:border-[var(--border)]'} transition-colors">
             <div class="flex items-start justify-between gap-2">
@@ -2184,6 +2480,7 @@
                 <div class="flex items-center gap-2">
                   <span class="font-mono text-xs font-semibold tabular-nums px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)]">${s.code}</span>
                   <span class="text-xs sm:text-sm font-semibold truncate">${escapeHtml(s.title)}</span>
+                  ${sourceBadge}
                   ${isCurrent ? `<span class="text-xs font-mono text-[var(--primary)] shrink-0">Playing</span>` : ''}
                 </div>
                 <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--muted-foreground)]">
@@ -2232,7 +2529,7 @@
 
       const box = document.getElementById('keypad-match-box');
       if (!digits.length) {
-        box.innerHTML = `<span class="text-xs text-[var(--muted-foreground)]">Try 10101 – 10116, or press Surprise Me</span>`;
+        box.innerHTML = `<span class="text-xs text-[var(--muted-foreground)]">Try 20101–20110 (Air Supply), 10101–10116, or Surprise Me</span>`;
         return;
       }
 
@@ -2701,6 +2998,101 @@
       }
     });
 
+    // External Karaoke Stage Controls (YouTube embed, local MP3/MP4, .lrc lyrics)
+    document.getElementById('btn-ext-load-yt').addEventListener('click', () => {
+      const raw = document.getElementById('ext-yt-input').value.trim();
+      const ytId = parseYouTubeId(raw);
+      if (!ytId) {
+        showToast('Paste a valid YouTube link or 11-character video ID');
+        return;
+      }
+      const song = getCurrentSong();
+      state.songSources[song.code] = { ...(state.songSources[song.code] || {}), youtubeId: ytId };
+      saveState();
+      syncExternalStage(true, false);
+      renderSongbook();
+      showToast(`Linked YouTube karaoke to #${song.code} ${song.title}`);
+    });
+
+    document.getElementById('ext-yt-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('btn-ext-load-yt').click();
+      }
+    });
+
+    document.getElementById('btn-ext-change-source').addEventListener('click', () => {
+      syncExternalStage(false, true);
+    });
+
+    document.getElementById('btn-ext-finish-next').addEventListener('click', () => {
+      const song = getCurrentSong();
+      state.history.unshift({
+        code: song.code,
+        title: song.title,
+        artist: song.artist,
+        singer: state.currentSinger || 'Guest',
+        score: 92 + Math.floor(Math.random() * 8),
+        grade: 'S',
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      });
+      saveState();
+      renderHistory();
+      triggerCrowdFx('applause');
+      playNextFromQueue(true);
+    });
+
+    document.getElementById('ext-local-media-file').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const song = getCurrentSong();
+      const objUrl = URL.createObjectURL(file);
+      if (file.type.startsWith('video/')) {
+        song.videoUrl = objUrl;
+        song.audioUrl = null;
+        if (state.songSources[song.code]) {
+          delete state.songSources[song.code].youtubeId;
+          saveState();
+        }
+        syncExternalStage(true, false);
+      } else {
+        song.audioUrl = objUrl;
+        song.videoUrl = null;
+        if (state.songSources[song.code]) {
+          delete state.songSources[song.code].youtubeId;
+          saveState();
+        }
+        syncExternalStage(true, false);
+        startPlayback();
+      }
+      renderSongbook();
+      showToast(`Loaded "${file.name}" for ${song.title}`);
+      e.target.value = '';
+    });
+
+    document.getElementById('ext-local-lrc-file').addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const song = getCurrentSong();
+      const text = await file.text();
+      const parsed = parseLrcToLines(text, song.bpm);
+      if (!parsed) {
+        showToast('No [mm:ss.xx] timestamps found in that .lrc file');
+        e.target.value = '';
+        return;
+      }
+      song.lines = parsed.lines;
+      song.totalBeats = parsed.totalBeats;
+      state.songSources[song.code] = { ...(state.songSources[song.code] || {}), lrcText: text };
+      saveState();
+      if (song.audioUrl) {
+        syncExternalStage(false, false);
+        renderStageFrame();
+      }
+      showToast(`Loaded ${parsed.lines.length} synced lyric lines for ${song.title}`);
+      e.target.value = '';
+    });
+
     // Add Custom Song Modal
     const modal = document.getElementById('add-song-modal');
     const closeModal = () => modal.classList.add('hidden');
@@ -2709,25 +3101,63 @@
     document.getElementById('btn-cancel-add-song').addEventListener('click', closeModal);
     modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
 
-    document.getElementById('add-song-form').addEventListener('submit', (e) => {
+    document.getElementById('add-song-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const title = document.getElementById('custom-title').value.trim();
       const artist = document.getElementById('custom-artist').value.trim();
       const genre = document.getElementById('custom-genre').value;
-      const bpm = document.getElementById('custom-bpm').value;
+      const bpm = parseInt(document.getElementById('custom-bpm').value, 10) || 108;
       const prog = document.getElementById('custom-prog').value;
-      const lyrics = document.getElementById('custom-lyrics').value.trim();
-      const fileInput = document.getElementById('custom-audio-file');
-      const file = fileInput.files && fileInput.files[0];
-      const audioUrl = file ? URL.createObjectURL(file) : null;
+      const ytRaw = document.getElementById('custom-youtube-url').value.trim();
+      const ytId = parseYouTubeId(ytRaw);
+      let lyrics = document.getElementById('custom-lyrics').value.trim();
+      const mediaInput = document.getElementById('custom-audio-file');
+      const mediaFile = mediaInput.files && mediaInput.files[0];
+      const lrcInput = document.getElementById('custom-lrc-file');
+      const lrcFile = lrcInput.files && lrcInput.files[0];
+      if (lrcFile) {
+        lyrics = (await lrcFile.text()).trim();
+      }
 
-      if (!title || !artist || !lyrics) return;
+      if (!title || !artist) return;
+      if (!ytId && !lyrics && !mediaFile) {
+        showToast('Add a YouTube karaoke URL, lyrics, or a local audio/video file');
+        return;
+      }
 
-      const spec = createCustomSongSpec(title, artist, genre, bpm, prog, lyrics, audioUrl);
-      const built = buildSong(spec);
+      const nextNum = 90001 + state.customSpecs.length;
+      const code = String(nextNum);
+      let built = null;
+
+      if (ytId || (mediaFile && mediaFile.type.startsWith('video/'))) {
+        const spec = {
+          code, title, artist, genre, bpm, keyRoot: 0, keyQuality: 'Maj',
+          difficulty: 'Medium', durationSec: 240, requiresSource: true, custom: true,
+          videoUrl: mediaFile && mediaFile.type.startsWith('video/') ? URL.createObjectURL(mediaFile) : null
+        };
+        built = buildExternalSong(spec);
+        if (ytId) {
+          state.songSources[code] = { ...(state.songSources[code] || {}), youtubeId: ytId };
+        }
+        state.customSpecs.push({ ...spec, videoUrl: null });
+      } else {
+        const mediaUrl = mediaFile ? URL.createObjectURL(mediaFile) : null;
+        const parsedLrc = lyrics ? parseLrcToLines(lyrics, bpm) : null;
+        if (parsedLrc) {
+          const spec = { code, title, artist, genre, bpm, keyRoot: 0, keyQuality: 'Maj', difficulty: 'Medium', durationSec: 240, requiresSource: true, custom: true, audioUrl: mediaUrl };
+          built = buildExternalSong(spec);
+          built.lines = parsedLrc.lines;
+          built.totalBeats = parsedLrc.totalBeats;
+          state.songSources[code] = { ...(state.songSources[code] || {}), lrcText: lyrics };
+          state.customSpecs.push({ ...spec, audioUrl: null });
+        } else {
+          const spec = createCustomSongSpec(title, artist, genre, bpm, prog, lyrics || `${title}\n${artist}`, mediaUrl);
+          built = buildSong(spec);
+          state.customSpecs.push({ ...spec, audioUrl: null });
+        }
+      }
+
       state.songs.push(built);
-      // Persist spec (without ephemeral objectURL)
-      state.customSpecs.push({ ...spec, audioUrl: null });
       saveState();
 
       renderGenreFilters();
@@ -2736,7 +3166,7 @@
       loadSong(built.code, false);
       e.target.reset();
       closeModal();
-      showToast(`Added custom song #${built.code} "${built.title}"`);
+      showToast(`Added #${built.code} "${built.title}"`);
     });
 
     // Keyboard shortcuts (Space to play/pause, Keypad digits when Keypad is active)
@@ -2782,7 +3212,16 @@
       window.dispatchEvent(new Event("themechange"));
     });
     document.getElementById("btn-share-link").addEventListener("click", async () => {
-      const url = window.location.href;
+      const ytMap = {};
+      Object.keys(state.songSources).forEach(code => {
+        if (state.songSources[code] && state.songSources[code].youtubeId) {
+          ytMap[code] = state.songSources[code].youtubeId;
+        }
+      });
+      const base = window.location.origin + window.location.pathname;
+      const url = Object.keys(ytMap).length > 0
+        ? `${base}#sources=${encodeURIComponent(btoa(JSON.stringify(ytMap)))}`
+        : window.location.href;
       if (navigator.share) {
         try {
           await navigator.share({ title: "Songbox — Karaoke Console", text: "Come sing with me on Songbox!", url });
@@ -2791,7 +3230,7 @@
       }
       try {
         await navigator.clipboard.writeText(url);
-        showToast("Link copied — share with friends!");
+        showToast(Object.keys(ytMap).length > 0 ? "Share link copied (includes linked YouTube songs)!" : "Link copied — share with friends!");
       } catch {
         showToast("Copy this URL from your address bar to share");
       }
@@ -2811,6 +3250,7 @@
     updateMixerReadouts();
     updateMicUI();
     updatePlayButtons();
+    syncExternalStage(false, false);
     renderStageFrame();
     applyResponsiveVisibility();
   })();
