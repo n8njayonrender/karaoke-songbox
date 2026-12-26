@@ -1,0 +1,2819 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Songbox — Karaoke Console</title>
+  <meta name="description" content="Interactive Karaoke Songbox with 5-digit code entry, synchronized lyrics, Web Audio backing synth, pitch guide, queue manager, and custom song studio." />
+  <meta property="og:title" content="Songbox — Karaoke Console" />
+  <meta property="og:description" content="Interactive Karaoke Songbox with 5-digit code entry, synchronized lyrics, live backing synth, pitch guide, and queue manager." />
+  <meta property="og:type" content="website" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+
+    :root {
+      --background: #111214;
+      --content: #181a1e;
+      --card: #1f2228;
+      --sidebar: #16181c;
+      --border: #2e323b;
+      --card-border: #272b33;
+      --foreground: #f4f4f5;
+      --muted-foreground: #9ca3af;
+      --placeholder: #6b7280;
+      --primary: #e11d48;
+      --primary-foreground: #ffffff;
+      --secondary: #2a2e37;
+      --secondary-foreground: #f4f4f5;
+      --accent: #f59e0b;
+      --link: #fb7185;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --error: #f43f5e;
+      --chart-2: #38bdf8;
+    }
+    html.light {
+      --background: #f5f5f4;
+      --content: #fafaf9;
+      --card: #ffffff;
+      --sidebar: #f5f5f4;
+      --border: #e7e5e4;
+      --card-border: #e7e5e4;
+      --foreground: #1c1917;
+      --muted-foreground: #57534e;
+      --placeholder: #a8a29e;
+      --primary: #e11d48;
+      --primary-foreground: #ffffff;
+      --secondary: #f5f5f4;
+      --secondary-foreground: #1c1917;
+      --accent: #d97706;
+      --link: #be123c;
+      --success: #16a34a;
+      --warning: #d97706;
+      --error: #dc2626;
+      --chart-2: #0284c7;
+    }
+    body {
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+    }
+    /* Smooth custom scrollbars using semantic tokens */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb {
+      background: color-mix(in srgb, var(--muted-foreground) 30%, transparent);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: color-mix(in srgb, var(--muted-foreground) 50%, transparent);
+    }
+
+    /* Stage subtle surface depth */
+    .stage-surface {
+      background:
+        radial-gradient(ellipse 85% 65% at 50% 0%, color-mix(in srgb, var(--primary) 10%, transparent), transparent 72%),
+        var(--content);
+    }
+
+    /* Lyric word wipe fill */
+    .lyric-word {
+      position: relative;
+      display: inline-block;
+      margin: 0 0.16em;
+      white-space: pre;
+      color: color-mix(in srgb, var(--foreground) 34%, transparent);
+      transition: transform 140ms ease;
+    }
+    .lyric-word.is-active {
+      transform: translateY(-1px);
+    }
+    .lyric-word .lyric-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      overflow: hidden;
+      white-space: pre;
+      color: var(--primary);
+      pointer-events: none;
+      will-change: width;
+    }
+    .lyric-word.is-done .lyric-fill {
+      color: var(--foreground);
+    }
+
+    /* Range inputs styled cleanly */
+    input[type="range"].songbox-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 5px;
+      border-radius: 9999px;
+      background: color-mix(in srgb, var(--muted-foreground) 26%, transparent);
+      outline: none;
+    }
+    input[type="range"].songbox-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background: var(--primary);
+      cursor: pointer;
+      border: 2px solid var(--card);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+    }
+    input[type="range"].songbox-slider::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background: var(--primary);
+      cursor: pointer;
+      border: 2px solid var(--card);
+    }
+
+    /* Tactile keypad buttons */
+    .keypad-btn {
+      transition: transform 80ms ease, background-color 120ms ease, border-color 120ms ease;
+    }
+    .keypad-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Subtle pulse for beat countdown */
+    @keyframes beatPop {
+      0% { transform: scale(1.35); opacity: 1; }
+      100% { transform: scale(1); opacity: 0.9; }
+    }
+    .beat-active {
+      animation: beatPop 220ms ease-out;
+    }
+
+    /* Toast fade */
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .toast-anim {
+      animation: toastIn 180ms ease-out;
+    }
+
+    /* Hide scrollbar for clean horizontal tab strips */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased selection:bg-[var(--primary)] selection:text-[var(--primary-foreground)]">
+  <div id="app" class="flex flex-col">
+
+    <!-- Top Console Header -->
+    <header class="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--card)]/95 backdrop-blur-sm">
+      <div class="max-w-[1440px] mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center shrink-0" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+              <line x1="12" x2="12" y1="19" y2="22"/>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-sm sm:text-base font-semibold tracking-tight leading-tight truncate">Songbox</h1>
+            <p class="text-xs text-[var(--muted-foreground)] leading-tight hidden sm:block">Karaoke Console &amp; Digital Songbook</p>
+          </div>
+        </div>
+
+        <!-- Quick Status & Header Actions -->
+        <div class="flex items-center gap-2 shrink-0">
+          <div id="header-queue-pill" class="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs text-[var(--muted-foreground)]">
+            <span>Queue:</span>
+            <span id="header-queue-count" class="font-mono font-semibold text-[var(--foreground)] tabular-nums">0</span>
+          </div>
+          <button id="btn-stage-focus" type="button" title="Toggle Stage Focus mode"
+            class="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--secondary)] text-xs font-medium text-[var(--foreground)] transition-colors">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/>
+              <line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/>
+            </svg>
+            <span id="stage-focus-label">Stage Focus</span>
+          </button>
+          <button id="btn-share-link" type="button" title="Copy share link"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--secondary)] text-xs font-medium text-[var(--foreground)] transition-colors">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+              <line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/>
+            </svg>
+            <span class="hidden sm:inline">Share</span>
+          </button>
+          <button id="btn-toggle-theme" type="button" title="Toggle light/dark theme" aria-label="Toggle light/dark theme"
+            class="p-1.5 rounded-md border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition-colors">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+            </svg>
+          </button>
+          <button id="btn-open-add-song" type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 text-xs font-medium transition-opacity">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" x2="12" y1="5" y2="19"/><line x1="5" x2="19" y1="12" y2="12"/>
+            </svg>
+            <span>Add Song</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Navigation Tabs (< lg) -->
+      <nav aria-label="Mobile sections" class="lg:hidden border-t border-[var(--border)] bg-[var(--card)] px-3 flex items-center gap-1 overflow-x-auto no-scrollbar">
+        <button data-mobile-tab="stage" class="mobile-tab px-3 py-2 text-xs font-medium whitespace-nowrap border-b-2 transition-colors">Stage</button>
+        <button data-mobile-tab="songbook" class="mobile-tab px-3 py-2 text-xs font-medium whitespace-nowrap border-b-2 transition-colors">Songbook</button>
+        <button data-mobile-tab="keypad" class="mobile-tab px-3 py-2 text-xs font-medium whitespace-nowrap border-b-2 transition-colors">Keypad</button>
+        <button data-mobile-tab="queue" class="mobile-tab px-3 py-2 text-xs font-medium whitespace-nowrap border-b-2 transition-colors">
+          Queue <span id="mobile-queue-badge" class="ml-1 font-mono tabular-nums text-[var(--muted-foreground)]">0</span>
+        </button>
+        <button data-mobile-tab="history" class="mobile-tab px-3 py-2 text-xs font-medium whitespace-nowrap border-b-2 transition-colors">History</button>
+      </nav>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-5 py-4 pb-20 lg:pb-6">
+      <div id="workspace-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+        <!-- LEFT / PRIMARY COLUMN: Karaoke Stage & Sound Console -->
+        <section id="stage-column" class="lg:col-span-7 flex flex-col gap-3 min-w-0">
+
+          <!-- Stage Card -->
+          <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] overflow-hidden shadow-sm">
+            <!-- Now Playing Meta Bar -->
+            <div class="px-4 py-3 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span id="stage-code" class="px-2 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)] font-mono text-xs font-semibold tabular-nums shrink-0">#10101</span>
+                <div class="min-w-0">
+                  <h2 id="stage-title" class="text-sm sm:text-base font-semibold tracking-tight truncate">Midnight Avenue</h2>
+                  <p id="stage-artist" class="text-xs text-[var(--muted-foreground)] truncate">The Neon Transit • Pop</p>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2 shrink-0">
+                <label class="flex items-center gap-1.5 text-xs text-[var(--muted-foreground)] bg-[var(--content)] border border-[var(--border)] rounded-md px-2 py-1">
+                  <span class="hidden sm:inline">Singer:</span>
+                  <input id="active-singer-input" type="text" value="Guest" maxlength="20" aria-label="Current singer name"
+                    class="w-20 sm:w-24 bg-transparent text-[var(--foreground)] font-medium focus:outline-none text-xs" />
+                </label>
+                <button id="btn-stage-fav" type="button" title="Toggle Favorite" aria-label="Toggle Favorite"
+                  class="p-1.5 rounded-md border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--secondary)] text-[var(--muted-foreground)] transition-colors">
+                  <svg id="stage-fav-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Pitch Guide Melody Ribbon Canvas -->
+            <div class="relative border-b border-[var(--border)] bg-[var(--content)]">
+              <div class="flex items-center justify-between px-3 py-1.5 text-xs text-[var(--muted-foreground)] border-b border-[var(--card-border)]">
+                <div class="flex items-center gap-2">
+                  <span class="font-medium text-[var(--foreground)]">Pitch Guide</span>
+                  <span id="stage-key-readout" class="font-mono tabular-nums">C Maj (0)</span>
+                  <span class="opacity-40">•</span>
+                  <span id="stage-bpm-readout" class="font-mono tabular-nums">118 BPM</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span id="mic-status-label" class="font-mono tabular-nums text-xs">Guide Track</span>
+                  <span id="live-score-chip" class="px-2 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)] font-mono font-semibold tabular-nums">0 pts</span>
+                </div>
+              </div>
+              <canvas id="pitch-canvas" class="w-full block h-[88px] sm:h-[98px]"></canvas>
+            </div>
+
+            <!-- Main Lyric Stage Display -->
+            <div class="relative stage-surface px-4 sm:px-8 py-8 sm:py-10 min-h-[250px] sm:min-h-[290px] flex flex-col items-center justify-center text-center overflow-hidden">
+
+              <!-- Beat Countdown Dots -->
+              <div id="countdown-row" class="mb-4 h-6 flex items-center justify-center gap-2.5 transition-opacity duration-200 opacity-0" aria-live="polite">
+                <span class="countdown-dot w-2.5 h-2.5 rounded-full bg-[var(--border)] transition-all"></span>
+                <span class="countdown-dot w-2.5 h-2.5 rounded-full bg-[var(--border)] transition-all"></span>
+                <span class="countdown-dot w-2.5 h-2.5 rounded-full bg-[var(--border)] transition-all"></span>
+                <span class="countdown-dot w-2.5 h-2.5 rounded-full bg-[var(--border)] transition-all"></span>
+                <span id="countdown-text" class="ml-1.5 text-xs font-mono font-semibold uppercase tracking-wider text-[var(--primary)]">Ready</span>
+              </div>
+
+              <!-- Current Active Lyric Line -->
+              <div id="lyric-current" class="text-xl sm:text-3xl font-bold tracking-tight leading-snug min-h-[2.6em] flex flex-wrap items-center justify-center max-w-2xl">
+                Press Play to start singing
+              </div>
+
+              <!-- Next Lyric Line Preview -->
+              <div id="lyric-next" class="mt-4 text-sm sm:text-base font-medium text-[var(--muted-foreground)] min-h-[1.6em] max-w-xl transition-opacity duration-200">
+                Select any track from the Songbook or type a 5-digit code
+              </div>
+
+              <!-- Section Label (Verse / Chorus / Instrumental) -->
+              <div id="stage-section-label" class="mt-5 text-xs font-mono uppercase tracking-widest text-[var(--muted-foreground)]">
+                Intro
+              </div>
+
+              <!-- End-of-Song Score Overlay -->
+              <div id="score-overlay" class="hidden absolute inset-0 bg-[var(--card)]/96 backdrop-blur-sm z-20 flex flex-col items-center justify-center p-5 text-center">
+                <div class="text-xs font-mono uppercase tracking-widest text-[var(--muted-foreground)]">Performance Complete</div>
+                <div class="mt-2 flex items-baseline gap-3">
+                  <span id="final-score-num" class="text-5xl font-bold font-mono tabular-nums text-[var(--primary)]">94</span>
+                  <span class="text-sm text-[var(--muted-foreground)] font-mono">/ 100</span>
+                  <span id="final-score-grade" class="ml-1 px-2.5 py-0.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-lg font-bold font-mono">S</span>
+                </div>
+                <p id="final-score-msg" class="mt-1.5 text-sm text-[var(--foreground)] font-medium">Showstopping vocal delivery!</p>
+
+                <div class="mt-4 w-full max-w-xs grid grid-cols-3 gap-2 text-xs">
+                  <div class="p-2 rounded-lg border border-[var(--border)] bg-[var(--content)]">
+                    <div class="text-[var(--muted-foreground)]">Pitch</div>
+                    <div id="score-pitch" class="mt-0.5 font-mono font-semibold tabular-nums text-sm">95%</div>
+                  </div>
+                  <div class="p-2 rounded-lg border border-[var(--border)] bg-[var(--content)]">
+                    <div class="text-[var(--muted-foreground)]">Timing</div>
+                    <div id="score-timing" class="mt-0.5 font-mono font-semibold tabular-nums text-sm">92%</div>
+                  </div>
+                  <div class="p-2 rounded-lg border border-[var(--border)] bg-[var(--content)]">
+                    <div class="text-[var(--muted-foreground)]">Energy</div>
+                    <div id="score-energy" class="mt-0.5 font-mono font-semibold tabular-nums text-sm">96%</div>
+                  </div>
+                </div>
+
+                <div id="next-song-countdown-wrap" class="hidden mt-3 text-xs text-[var(--muted-foreground)]">
+                  Up next: <span id="next-song-countdown-title" class="font-semibold text-[var(--foreground)]"></span> in <span id="next-song-countdown-sec" class="font-mono font-semibold text-[var(--primary)]">5</span>s
+                </div>
+
+                <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
+                  <button id="btn-score-replay" type="button" class="px-3.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--secondary)] text-xs font-medium">Sing Again</button>
+                  <button id="btn-score-next" type="button" class="px-3.5 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 text-xs font-medium">Next Song</button>
+                  <button id="btn-score-dismiss" type="button" class="px-3 py-1.5 rounded-md text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Dismiss</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Transport & Progress Controls -->
+            <div class="px-4 py-3 border-t border-[var(--border)] bg-[var(--card)] space-y-3">
+              <!-- Scrub Bar -->
+              <div class="flex items-center gap-3">
+                <span id="time-elapsed" class="text-xs font-mono tabular-nums text-[var(--muted-foreground)] w-10 text-right">0:00</span>
+                <input id="progress-slider" type="range" min="0" max="1000" value="0" aria-label="Song progress"
+                  class="songbox-slider flex-1 cursor-pointer" />
+                <span id="time-total" class="text-xs font-mono tabular-nums text-[var(--muted-foreground)] w-10">0:00</span>
+              </div>
+
+              <!-- Main Playback Buttons -->
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5">
+                  <button id="btn-play-pause" type="button"
+                    class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 text-xs sm:text-sm font-semibold transition-opacity">
+                    <svg id="icon-play" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+                    <svg id="icon-pause" class="hidden" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+                    <span id="play-pause-label">Play</span>
+                  </button>
+
+                  <button id="btn-restart" type="button" title="Restart song (R)" aria-label="Restart song"
+                    class="p-2 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition-colors">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>
+                    </svg>
+                  </button>
+
+                  <button id="btn-skip-next" type="button" title="Next song in queue (N)" aria-label="Next song"
+                    class="p-2 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition-colors">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19"/>
+                    </svg>
+                  </button>
+                </div>
+
+                <!-- Right Transport Toggles: Guide Vocal, Live Mic, Mobile Mixer Toggle -->
+                <div class="flex items-center gap-1.5">
+                  <button id="btn-toggle-guide" type="button" aria-pressed="true"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] text-xs font-medium transition-colors">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>
+                    </svg>
+                    <span>Guide: <strong id="guide-state-text">ON</strong></span>
+                  </button>
+
+                  <button id="btn-toggle-mic" type="button" aria-pressed="false" title="Enable microphone pitch scoring"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--secondary)] text-[var(--foreground)] text-xs font-medium transition-colors">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                      <path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/>
+                    </svg>
+                    <span id="mic-btn-label">Mic</span>
+                  </button>
+
+                  <button id="btn-mobile-mixer" type="button" aria-expanded="false"
+                    class="sm:hidden inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs font-medium text-[var(--foreground)]">
+                    <span>Mixer</span>
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/>
+                      <line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/>
+                      <line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Console Mixer & KTV FX Panel (always shown >= sm, collapsible on mobile) -->
+          <div id="mixer-panel" class="hidden sm:block rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-4">
+            <!-- Key & Tempo Row -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <!-- Key Transpose -->
+              <div class="p-3 rounded-lg border border-[var(--card-border)] bg-[var(--content)] flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-xs font-medium text-[var(--muted-foreground)]">Key Control</div>
+                  <div id="mixer-key-display" class="text-sm font-semibold font-mono tabular-nums mt-0.5">C Maj (0)</div>
+                </div>
+                <div class="flex items-center gap-1">
+                  <button id="btn-key-down" type="button" aria-label="Lower key by 1 semitone"
+                    class="w-8 h-8 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-mono text-sm font-semibold">♭</button>
+                  <button id="btn-key-reset" type="button" aria-label="Reset key"
+                    class="px-2 h-8 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-mono text-xs">0</button>
+                  <button id="btn-key-up" type="button" aria-label="Raise key by 1 semitone"
+                    class="w-8 h-8 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-mono text-sm font-semibold">♯</button>
+                </div>
+              </div>
+
+              <!-- Tempo Control -->
+              <div class="p-3 rounded-lg border border-[var(--card-border)] bg-[var(--content)] flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-xs font-medium text-[var(--muted-foreground)]">Tempo</div>
+                  <div id="mixer-tempo-display" class="text-sm font-semibold font-mono tabular-nums mt-0.5">100% • 118 BPM</div>
+                </div>
+                <div class="flex items-center gap-1">
+                  <button id="btn-tempo-down" type="button" aria-label="Slower tempo"
+                    class="w-8 h-8 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-mono text-sm font-semibold">−</button>
+                  <button id="btn-tempo-reset" type="button" aria-label="Reset tempo"
+                    class="px-2 h-8 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-mono text-xs">1x</button>
+                  <button id="btn-tempo-up" type="button" aria-label="Faster tempo"
+                    class="w-8 h-8 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-mono text-sm font-semibold">+</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Sliders Row -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <label class="space-y-1.5">
+                <div class="flex justify-between text-[var(--muted-foreground)]">
+                  <span>Backing Vol</span>
+                  <span id="vol-backing-label" class="font-mono tabular-nums text-[var(--foreground)]">75%</span>
+                </div>
+                <input id="slider-backing" type="range" min="0" max="100" value="75" class="songbox-slider w-full" />
+              </label>
+
+              <label class="space-y-1.5">
+                <div class="flex justify-between text-[var(--muted-foreground)]">
+                  <span>Guide Melody</span>
+                  <span id="vol-guide-label" class="font-mono tabular-nums text-[var(--foreground)]">65%</span>
+                </div>
+                <input id="slider-guide" type="range" min="0" max="100" value="65" class="songbox-slider w-full" />
+              </label>
+
+              <label class="space-y-1.5">
+                <div class="flex justify-between text-[var(--muted-foreground)]">
+                  <span>Stage Echo</span>
+                  <span id="vol-echo-label" class="font-mono tabular-nums text-[var(--foreground)]">25%</span>
+                </div>
+                <input id="slider-echo" type="range" min="0" max="100" value="25" class="songbox-slider w-full" />
+              </label>
+            </div>
+
+            <!-- KTV Sound FX & Drums Row -->
+            <div class="pt-2 border-t border-[var(--card-border)] flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-xs font-medium text-[var(--muted-foreground)] mr-1">Crowd FX:</span>
+                <button data-fx="applause" type="button" class="fx-btn px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--secondary)] text-xs font-medium transition-colors">Applause</button>
+                <button data-fx="fanfare" type="button" class="fx-btn px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--secondary)] text-xs font-medium transition-colors">Fanfare</button>
+                <button data-fx="tambourine" type="button" class="fx-btn px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--secondary)] text-xs font-medium transition-colors">Tambourine</button>
+                <button data-fx="chime" type="button" class="fx-btn px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--secondary)] text-xs font-medium transition-colors">Sparkle</button>
+              </div>
+
+              <label class="inline-flex items-center gap-1.5 text-xs text-[var(--muted-foreground)] cursor-pointer select-none">
+                <input id="toggle-drums" type="checkbox" checked class="accent-[var(--primary)] rounded" />
+                <span>Drums</span>
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <!-- RIGHT COLUMN: Songbox Control Deck (Songbook, Keypad, Queue, History) -->
+        <aside id="deck-column" class="lg:col-span-5 flex flex-col min-w-0">
+          <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] overflow-hidden shadow-sm flex flex-col">
+
+            <!-- Desktop Panel Tabs -->
+            <div role="tablist" aria-label="Songbox sections" class="hidden lg:flex items-center border-b border-[var(--border)] bg-[var(--content)] px-2 pt-1.5 gap-1">
+              <button role="tab" data-deck-tab="songbook" class="deck-tab px-3 py-2 text-xs font-medium rounded-t-md border-b-2 transition-colors">Songbook</button>
+              <button role="tab" data-deck-tab="keypad" class="deck-tab px-3 py-2 text-xs font-medium rounded-t-md border-b-2 transition-colors">Code Keypad</button>
+              <button role="tab" data-deck-tab="queue" class="deck-tab px-3 py-2 text-xs font-medium rounded-t-md border-b-2 transition-colors">
+                Queue <span id="deck-queue-badge" class="ml-1 px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)] font-mono text-xs tabular-nums">0</span>
+              </button>
+              <button role="tab" data-deck-tab="history" class="deck-tab px-3 py-2 text-xs font-medium rounded-t-md border-b-2 transition-colors">History</button>
+            </div>
+
+            <!-- TAB 1: SONGBOOK -->
+            <div id="panel-songbook" class="deck-panel p-3 sm:p-4 flex flex-col gap-3">
+              <!-- Search + Sort -->
+              <div class="flex items-center gap-2">
+                <div class="relative flex-1 min-w-0">
+                  <svg class="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--muted-foreground)] pointer-events-none" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/>
+                  </svg>
+                  <input id="song-search" type="search" placeholder="Search title, artist, or 5-digit code..."
+                    class="w-full pl-8 pr-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs sm:text-sm text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
+                </div>
+                <select id="song-sort" aria-label="Sort songs"
+                  class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]">
+                  <option value="code">Code</option>
+                  <option value="title">Title</option>
+                  <option value="bpm">Tempo</option>
+                  <option value="difficulty">Difficulty</option>
+                </select>
+              </div>
+
+              <!-- Genre Filter Strip -->
+              <div id="genre-filters" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                <!-- Populated by JS -->
+              </div>
+
+              <!-- Song List -->
+              <div id="songbook-list" class="space-y-2 lg:max-h-[540px] lg:overflow-y-auto pr-0.5">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+
+            <!-- TAB 2: 5-DIGIT CODE KEYPAD -->
+            <div id="panel-keypad" class="deck-panel hidden p-4 flex flex-col gap-4">
+              <div class="rounded-lg border border-[var(--border)] bg-[var(--content)] p-4 text-center">
+                <div class="text-xs font-medium text-[var(--muted-foreground)]">Enter 5-Digit Songbox Code</div>
+                <div id="keypad-display" class="mt-2 font-mono text-3xl sm:text-4xl font-bold tracking-[0.22em] tabular-nums text-[var(--foreground)]">
+                  _ _ _ _ _
+                </div>
+                <div id="keypad-match-box" class="mt-3 min-h-[48px] flex flex-col items-center justify-center rounded-md border border-[var(--card-border)] bg-[var(--card)] px-3 py-2">
+                  <span class="text-xs text-[var(--muted-foreground)]">Try 10101 – 10116, or press Surprise Me</span>
+                </div>
+              </div>
+
+              <!-- Numeric Grid -->
+              <div class="grid grid-cols-3 gap-2">
+                <button data-key="1" type="button" class="keypad-btn h-12 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--secondary)] font-mono text-lg font-semibold">1</button>
+                <button data-key="2" type="button" class="keypad-btn h-12 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--secondary)] font-mono text-lg font-semibold">2</button>
+                <button data-key="3" type="button" class="keypad-btn h-12 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--secondary)] font-mono text-lg font-semibold">3</button>
+                <button data-key="4" type="button" class="keypad-btn h-12 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--secondary)] font-mono text-lg font-semibold">4</button>
+                <button data-key="5" type="button" class="keypad-btn h-12 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--secondary)] font-mono text-lg font-semibold">5</button>
+                <button data-key="6" type="button" class="keypad-btn h-12 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--secondary)] font-mono text-lg font-semibold">6</button>
+                <button data-key="7" type="button" class="keypad-btn h-12 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--secondary)] font-mono text-lg font-semibold">7</button>
+                <button data-key="8" type="button" class="keypad-btn h-12 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--secondary)] font-mono text-lg font-semibold">8</button>
+                <button data-key="9" type="button" class="keypad-btn h-12 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--secondary)] font-mono text-lg font-semibold">9</button>
+                <button data-key="CLR" type="button" class="keypad-btn h-12 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--secondary)] text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Clear</button>
+                <button data-key="0" type="button" class="keypad-btn h-12 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--secondary)] font-mono text-lg font-semibold">0</button>
+                <button data-key="BACK" type="button" aria-label="Backspace" class="keypad-btn h-12 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--secondary)] flex items-center justify-center text-[var(--muted-foreground)]">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><line x1="18" x2="12" y1="9" y2="15"/><line x1="12" x2="18" y1="9" y2="15"/>
+                  </svg>
+                </button>
+              </div>
+
+              <!-- Keypad Action Row -->
+              <div class="grid grid-cols-2 gap-2">
+                <button id="btn-keypad-reserve" type="button"
+                  class="py-2.5 px-3 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 text-xs font-semibold transition-opacity">
+                  Reserve Song
+                </button>
+                <button id="btn-keypad-play" type="button"
+                  class="py-2.5 px-3 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-90 text-xs font-semibold transition-opacity">
+                  Sing Immediately
+                </button>
+              </div>
+
+              <div class="flex items-center justify-between gap-2 pt-1 border-t border-[var(--card-border)]">
+                <button id="btn-keypad-priority" type="button" class="text-xs font-medium text-[var(--link)] hover:underline">Insert as Play Next</button>
+                <button id="btn-keypad-random" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--secondary)] text-xs font-medium">
+                  Surprise Me
+                </button>
+              </div>
+            </div>
+
+            <!-- TAB 3: RESERVATION QUEUE -->
+            <div id="panel-queue" class="deck-panel hidden p-3 sm:p-4 flex flex-col gap-3">
+              <!-- Next Singer Input -->
+              <div class="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-[var(--border)] bg-[var(--content)]">
+                <label for="queue-singer-input" class="text-xs text-[var(--muted-foreground)] shrink-0">Reserve as:</label>
+                <input id="queue-singer-input" type="text" value="Guest" maxlength="20" placeholder="Singer name"
+                  class="flex-1 min-w-0 bg-transparent text-xs font-semibold text-[var(--foreground)] focus:outline-none" />
+                <label class="inline-flex items-center gap-1.5 text-xs text-[var(--muted-foreground)] shrink-0 cursor-pointer">
+                  <input id="toggle-auto-next" type="checkbox" checked class="accent-[var(--primary)]" />
+                  <span>Auto-next</span>
+                </label>
+              </div>
+
+              <!-- Queue Controls -->
+              <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+                <span id="queue-summary-text">0 songs reserved</span>
+                <div class="flex items-center gap-2">
+                  <button id="btn-queue-shuffle" type="button" class="hover:text-[var(--foreground)] transition-colors">Shuffle</button>
+                  <span>•</span>
+                  <button id="btn-queue-clear" type="button" class="hover:text-[var(--error)] transition-colors">Clear</button>
+                </div>
+              </div>
+
+              <!-- Queue Items -->
+              <div id="queue-list" class="space-y-2 lg:max-h-[480px] lg:overflow-y-auto pr-0.5">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+
+            <!-- TAB 4: SESSION HISTORY -->
+            <div id="panel-history" class="deck-panel hidden p-3 sm:p-4 flex flex-col gap-3">
+              <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+                <span id="history-summary-text">Recent performances</span>
+                <button id="btn-history-clear" type="button" class="hover:text-[var(--error)] transition-colors">Clear History</button>
+              </div>
+              <div id="history-list" class="space-y-2 lg:max-h-[510px] lg:overflow-y-auto pr-0.5">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <!-- Mobile Persistent Mini-Player (shown on < lg when not on Stage tab) -->
+    <div id="mobile-mini-player" class="hidden lg:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[var(--border)] bg-[var(--card)]/95 backdrop-blur-sm px-3 py-2 flex items-center justify-between gap-3">
+      <button id="btn-mini-open-stage" type="button" class="flex items-center gap-2.5 min-w-0 text-left flex-1">
+        <span id="mini-code" class="px-1.5 py-0.5 rounded bg-[var(--secondary)] font-mono text-xs font-semibold tabular-nums shrink-0">#10101</span>
+        <div class="min-w-0">
+          <div id="mini-title" class="text-xs font-semibold truncate">Midnight Avenue</div>
+          <div id="mini-lyric" class="text-xs text-[var(--muted-foreground)] truncate">Tap to view stage</div>
+        </div>
+      </button>
+      <button id="btn-mini-play" type="button" aria-label="Play or pause"
+        class="w-9 h-9 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center shrink-0">
+        <svg id="mini-icon-play" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+        <svg id="mini-icon-pause" class="hidden" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+      </button>
+    </div>
+
+    <!-- Add Custom Song Modal -->
+    <div id="add-song-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-5" role="dialog" aria-modal="true" aria-labelledby="add-song-modal-title">
+      <div class="w-full max-w-lg rounded-xl border border-[var(--border)] bg-[var(--card)] shadow-xl overflow-hidden max-h-[90vh] flex flex-col">
+        <div class="px-4 py-3 border-b border-[var(--border)] flex items-center justify-between">
+          <div>
+            <h3 id="add-song-modal-title" class="text-sm font-semibold">Add Custom Song to Songbox</h3>
+            <p class="text-xs text-[var(--muted-foreground)]">Auto-syncs lyrics to a synth backing track or your own audio file</p>
+          </div>
+          <button id="btn-close-add-song" type="button" aria-label="Close modal" class="p-1.5 rounded-md hover:bg-[var(--secondary)] text-[var(--muted-foreground)]">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" x2="6" y1="6" y2="18"/><line x1="6" x2="18" y1="6" y2="18"/></svg>
+          </button>
+        </div>
+
+        <form id="add-song-form" class="p-4 space-y-3 overflow-y-auto text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="space-y-1 block">
+              <span class="font-medium text-[var(--muted-foreground)]">Song Title *</span>
+              <input id="custom-title" type="text" required placeholder="e.g. City Rooftop Lights"
+                class="w-full px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
+            </label>
+            <label class="space-y-1 block">
+              <span class="font-medium text-[var(--muted-foreground)]">Artist *</span>
+              <input id="custom-artist" type="text" required placeholder="e.g. House Band"
+                class="w-full px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
+            </label>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2.5">
+            <label class="space-y-1 block">
+              <span class="font-medium text-[var(--muted-foreground)]">Genre</span>
+              <select id="custom-genre" class="w-full px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)]">
+                <option value="Pop">Pop</option>
+                <option value="Ballad">Ballad</option>
+                <option value="Rock">Rock</option>
+                <option value="Folk">Folk</option>
+                <option value="Jazz">Jazz</option>
+                <option value="Party">Party</option>
+              </select>
+            </label>
+            <label class="space-y-1 block">
+              <span class="font-medium text-[var(--muted-foreground)]">BPM</span>
+              <input id="custom-bpm" type="number" min="60" max="160" value="108"
+                class="w-full px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--content)] font-mono text-[var(--foreground)]" />
+            </label>
+            <label class="space-y-1 block">
+              <span class="font-medium text-[var(--muted-foreground)]">Progression</span>
+              <select id="custom-prog" class="w-full px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)]">
+                <option value="pop">Pop (C-G-Am-F)</option>
+                <option value="ballad">Ballad (G-Em-C-D)</option>
+                <option value="rock">Rock (Am-G-F-G)</option>
+                <option value="jazz">Jazz (F-Dm-Gm-C)</option>
+              </select>
+            </label>
+          </div>
+
+          <label class="space-y-1 block">
+            <span class="font-medium text-[var(--muted-foreground)]">Lyrics (one line per phrase) *</span>
+            <textarea id="custom-lyrics" rows="5" required placeholder="Type or paste lines here&#10;Each line syncs to 1 musical bar&#10;And plays with a live guide melody&#10;Ready for your next karaoke night"
+              class="w-full px-2.5 py-2 rounded-md border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] resize-y"></textarea>
+          </label>
+
+          <label class="space-y-1 block">
+            <span class="font-medium text-[var(--muted-foreground)]">Optional Local Backing Audio (MP3 / WAV / OGG)</span>
+            <input id="custom-audio-file" type="file" accept="audio/*"
+              class="w-full text-xs text-[var(--muted-foreground)] file:mr-2 file:py-1 file:px-2.5 file:rounded-md file:border file:border-[var(--border)] file:bg-[var(--content)] file:text-[var(--foreground)] file:text-xs" />
+          </label>
+
+          <div class="pt-2 border-t border-[var(--border)] flex items-center justify-end gap-2">
+            <button id="btn-cancel-add-song" type="button" class="px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--secondary)] font-medium">Cancel</button>
+            <button type="submit" class="px-4 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 font-semibold">Save &amp; Queue</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-16 lg:bottom-5 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  </div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // =========================================================================
+    // 1. MUSIC THEORY & SONG BUILDER HELPERS
+    // =========================================================================
+    const NOTE_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+    const NOTE_MAP = {
+      'C': 0, 'C#': 1, 'Db': 1, 'D': 2, 'D#': 3, 'Eb': 3, 'E': 4,
+      'F': 5, 'F#': 6, 'Gb': 6, 'G': 7, 'G#': 8, 'Ab': 8, 'A': 9,
+      'A#': 10, 'Bb': 10, 'B': 11
+    };
+
+    function noteToMidi(str) {
+      if (!str || str === 'R') return null;
+      const m = /^([A-G][#b]?)(-?\d)$/.exec(str.trim());
+      if (!m) return 60;
+      return (parseInt(m[2], 10) + 1) * 12 + NOTE_MAP[m[1]];
+    }
+
+    function midiToFreq(midi) {
+      return 440 * Math.pow(2, (midi - 69) / 12);
+    }
+
+    function chordToMidis(name) {
+      const m = /^([A-G][#b]?)(maj7|m7|m|7|sus4|dim)?$/.exec(name.trim());
+      if (!m) return { bass: 48, notes: [60, 64, 67] };
+      const root = NOTE_MAP[m[1]];
+      const qual = m[2] || '';
+      const bass = 36 + root; // C2..B2
+      const base = 48 + root; // C3..B3
+      let intervals = [0, 4, 7];
+      if (qual === 'm') intervals = [0, 3, 7];
+      else if (qual === '7') intervals = [0, 4, 7, 10];
+      else if (qual === 'm7') intervals = [0, 3, 7, 10];
+      else if (qual === 'maj7') intervals = [0, 4, 7, 11];
+      else if (qual === 'sus4') intervals = [0, 5, 7];
+      else if (qual === 'dim') intervals = [0, 3, 6];
+      return { bass, notes: intervals.map(i => base + i) };
+    }
+
+    /**
+     * Builds a song with synchronized chords, word-timed lyrics, and vocal melody notes.
+     * spec.phrases: array of { section, chord, words: [[text, beats, noteStr], ...] }
+     */
+    function buildSong(spec) {
+      const beatsPerBar = spec.beatsPerBar || 4;
+      const introBeats = spec.introBeats || beatsPerBar * 2;
+      const chords = [];
+      const lines = [];
+      const melodyEvents = [];
+
+      // Intro chord cycle
+      const introProg = spec.introChords || ['C', 'G'];
+      const introStep = introBeats / introProg.length;
+      introProg.forEach((ch, idx) => {
+        const c = chordToMidis(ch);
+        chords.push({ beat: idx * introStep, dur: introStep, name: ch, ...c });
+      });
+
+      let cursor = introBeats;
+      spec.phrases.forEach((ph) => {
+        const lineStart = cursor;
+        const words = [];
+        let wCursor = cursor;
+        const barChords = Array.isArray(ph.chords) ? ph.chords : [ph.chord || 'C'];
+
+        ph.words.forEach(([text, dur, noteStr]) => {
+          const midi = noteToMidi(noteStr);
+          words.push({ text, beat: wCursor, dur, midi });
+          if (midi !== null) {
+            melodyEvents.push({ beat: wCursor, dur: Math.max(0.2, dur * 0.9), midi });
+          }
+          wCursor += dur;
+        });
+
+        const phraseDur = Math.max(beatsPerBar, Math.ceil((wCursor - lineStart) / beatsPerBar) * beatsPerBar);
+        const chordDur = phraseDur / barChords.length;
+        barChords.forEach((ch, i) => {
+          const c = chordToMidis(ch);
+          chords.push({ beat: lineStart + i * chordDur, dur: chordDur, name: ch, ...c });
+        });
+
+        lines.push({
+          section: ph.section || 'Verse',
+          startBeat: lineStart,
+          endBeat: wCursor,
+          words
+        });
+        cursor = lineStart + phraseDur + (ph.gap || 0);
+      });
+
+      // Outro chord resolve
+      const outroChord = spec.outroChord || (spec.introChords ? spec.introChords[0] : 'C');
+      const oc = chordToMidis(outroChord);
+      chords.push({ beat: cursor, dur: beatsPerBar, name: outroChord, ...oc });
+      const totalBeats = cursor + beatsPerBar;
+
+      return {
+        code: spec.code,
+        title: spec.title,
+        artist: spec.artist,
+        genre: spec.genre,
+        lang: spec.lang || 'English',
+        bpm: spec.bpm,
+        beatsPerBar,
+        keyRoot: spec.keyRoot,
+        keyQuality: spec.keyQuality || 'Maj',
+        difficulty: spec.difficulty || 'Easy',
+        style: spec.style || 'pop',
+        chords,
+        lines,
+        melodyEvents,
+        totalBeats,
+        custom: !!spec.custom,
+        audioUrl: spec.audioUrl || null
+      };
+    }
+
+    // =========================================================================
+    // 2. ORIGINAL 16-SONG KARAOKE CATALOG
+    // =========================================================================
+    const BUILTIN_SONGS = [
+      buildSong({
+        code: '10101', title: 'Midnight Avenue', artist: 'The Neon Transit',
+        genre: 'Pop', bpm: 118, keyRoot: 0, keyQuality: 'Maj', difficulty: 'Easy', style: 'pop',
+        introChords: ['C', 'G', 'Am', 'F'], introBeats: 8, outroChord: 'C',
+        phrases: [
+          { section: 'Verse 1', chords: ['C', 'G'], words: [['Streetlights',1,'E4'],['flicker',1,'G4'],['down',1,'A4'],['the',0.5,'G4'],['wet',0.5,'E4'],['boulevard',2,'G4'],['tonight',2,'E4']] },
+          { section: 'Verse 1', chords: ['Am', 'F'], words: [['Silver',1,'A4'],['mirrors',1,'G4'],['catching',1,'E4'],['every',1,'D4'],['passing',1,'E4'],['headlight',2.5,'C4']] },
+          { section: 'Verse 1', chords: ['C', 'G'], words: [['Radio',1,'E4'],['is',0.5,'G4'],['humming',1,'A4'],['out',0.5,'G4'],['a',0.5,'E4'],['familiar',1.5,'G4'],['melody',2.5,'D4']] },
+          { section: 'Verse 1', chords: ['F', 'G'], words: [['Pulling',1,'F4'],['all',0.5,'A4'],['the',0.5,'G4'],['city',1,'F4'],['shadows',1,'E4'],['into',1,'D4'],['harmony',2.5,'G4']] },
+          { section: 'Chorus', chords: ['C', 'G'], words: [['Drive',1.5,'C5'],['with',0.5,'B4'],['me',1,'A4'],['down',1,'G4'],['Midnight',1.5,'A4'],['Avenue',2,'G4']] },
+          { section: 'Chorus', chords: ['Am', 'F'], words: [['Every',1,'A4'],['red',0.5,'B4'],['light',1,'C5'],['turns',0.5,'B4'],['to',0.5,'A4'],['emerald',1.5,'G4'],['for',0.5,'E4'],['two',2,'F4']] },
+          { section: 'Chorus', chords: ['C', 'G'], words: [['Turn',1,'E4'],['the',0.5,'G4'],['dial',1,'C5'],['up',0.5,'B4'],['sing',1,'A4'],['out',0.5,'G4'],['to',0.5,'E4'],['the',0.5,'G4'],['sky',2,'D4']] },
+          { section: 'Chorus', chords: ['F', 'G', 'C'], words: [['Nothing',1,'F4'],['can',0.5,'G4'],['catch',1,'A4'],['us',0.5,'G4'],['as',0.5,'F4'],['the',0.5,'E4'],['midnight',1.5,'D4'],['flies',2,'C4']] }
+        ]
+      }),
+      buildSong({
+        code: '10102', title: 'Paper Lantern Sky', artist: 'Clara Lin',
+        genre: 'Ballad', bpm: 82, keyRoot: 7, keyQuality: 'Maj', difficulty: 'Medium', style: 'ballad',
+        introChords: ['G', 'D', 'Em', 'C'], introBeats: 8, outroChord: 'G',
+        phrases: [
+          { section: 'Verse 1', chords: ['G', 'D'], words: [['Fold',1,'B4'],['a',0.5,'A4'],['wish',1,'G4'],['in',0.5,'D4'],['amber',1,'E4'],['paper',1.5,'F#4'],['light',2,'D4']] },
+          { section: 'Verse 1', chords: ['Em', 'C'], words: [['Watch',1,'E4'],['it',0.5,'G4'],['drift',1,'B4'],['beyond',1.5,'A4'],['the',0.5,'G4'],['harbor',1.5,'E4'],['line',1.5,'G4']] },
+          { section: 'Verse 1', chords: ['G', 'D'], words: [['Quiet',1,'D4'],['waves',1,'G4'],['repeat',1,'B4'],['the',0.5,'A4'],['words',1,'G4'],['we',0.5,'F#4'],['said',2.5,'A4']] },
+          { section: 'Verse 1', chords: ['C', 'D'], words: [['Soft',1,'G4'],['as',0.5,'A4'],['sparks',1,'B4'],['above',1.5,'A4'],['the',0.5,'G4'],['summer',1.5,'F#4'],['tide',1.5,'A4']] },
+          { section: 'Chorus', chords: ['G', 'Em'], words: [['Lift',1.5,'D5'],['your',0.5,'C5'],['eyes',1,'B4'],['into',1,'A4'],['the',0.5,'G4'],['lantern',1.5,'B4'],['sky',1.5,'G4']] },
+          { section: 'Chorus', chords: ['C', 'D'], words: [['Every',1,'E4'],['glow',1,'G4'],['is',0.5,'A4'],['burning',1.5,'B4'],['warm',1,'A4'],['and',0.5,'G4'],['bright',2,'A4']] },
+          { section: 'Chorus', chords: ['G', 'Em'], words: [['Hold',1.5,'D5'],['this',0.5,'C5'],['moment',1.5,'B4'],['while',0.5,'A4'],['the',0.5,'G4'],['breeze',1.5,'E4'],['goes',0.5,'G4'],['by',1,'B4']] },
+          { section: 'Chorus', chords: ['C', 'D', 'G'], words: [['Underneath',1.5,'A4'],['our',0.5,'G4'],['paper',1.5,'F#4'],['lantern',1.5,'A4'],['sky',2.5,'G4']] }
+        ]
+      }),
+      buildSong({
+        code: '10103', title: 'Harbor Lights Tonight', artist: 'Ferrymen Club',
+        genre: 'Rock', bpm: 124, keyRoot: 9, keyQuality: 'Min', difficulty: 'Medium', style: 'rock',
+        introChords: ['Am', 'G', 'F', 'E7'], introBeats: 8, outroChord: 'Am',
+        phrases: [
+          { section: 'Verse 1', chords: ['Am', 'G'], words: [['Salt',1,'A4'],['air',1,'G4'],['rattles',1,'E4'],['on',0.5,'G4'],['the',0.5,'A4'],['iron',1.5,'B4'],['pier',2,'G4']] },
+          { section: 'Verse 1', chords: ['F', 'E7'], words: [['Distant',1,'F4'],['foghorn',1.5,'E4'],['calling',1,'D4'],['loud',1,'E4'],['and',0.5,'F4'],['clear',2.5,'E4']] },
+          { section: 'Verse 1', chords: ['Am', 'G'], words: [['Lace',1,'A4'],['your',0.5,'G4'],['jacket',1,'E4'],['up',0.5,'G4'],['we',0.5,'A4'],['got',1,'B4'],['no',0.5,'A4'],['fear',2.5,'G4']] },
+          { section: 'Verse 1', chords: ['F', 'E7'], words: [['Chasing',1,'C5'],['sparks',1,'B4'],['before',1,'A4'],['they',0.5,'G4'],['disappear',3,'E4']] },
+          { section: 'Chorus', chords: ['Am', 'F'], words: [['Whoa,',1.5,'C5'],['the',0.5,'B4'],['harbor',1,'A4'],['lights',1,'E4'],['are',0.5,'G4'],['blazing',1.5,'A4'],['high',1.5,'F4']] },
+          { section: 'Chorus', chords: ['C', 'G'], words: [['Echoes',1,'G4'],['bouncing',1,'A4'],['off',0.5,'G4'],['the',0.5,'E4'],['midnight',1.5,'D4'],['tide',2.5,'G4']] },
+          { section: 'Chorus', chords: ['Am', 'F'], words: [['Shout',1.5,'C5'],['it',0.5,'B4'],['louder',1,'A4'],['till',0.5,'G4'],['the',0.5,'E4'],['morning',1.5,'F4'],['rise',2,'A4']] },
+          { section: 'Chorus', chords: ['G', 'E7', 'Am'], words: [['We',0.5,'B4'],['own',1,'C5'],['the',0.5,'B4'],['harbor',1.5,'A4'],['lights',1,'G#4'],['tonight',3,'A4']] }
+        ]
+      }),
+      buildSong({
+        code: '10104', title: 'Velvet Coffeehouse', artist: 'Trio Nine',
+        genre: 'Jazz', bpm: 92, keyRoot: 5, keyQuality: 'Maj', difficulty: 'Showstopper', style: 'jazz',
+        introChords: ['Fmaj7', 'Dm7', 'Gm7', 'C7'], introBeats: 8, outroChord: 'Fmaj7',
+        phrases: [
+          { section: 'Verse 1', chords: ['Fmaj7', 'Dm7'], words: [['Steam',1.5,'A4'],['is',0.5,'G4'],['curling',1,'F4'],['from',0.5,'E4'],['a',0.5,'D4'],['porcelain',2,'F4'],['cup',1.5,'D4']] },
+          { section: 'Verse 1', chords: ['Gm7', 'C7'], words: [['Raindrops',1.5,'G4'],['tapping',1,'A4'],['on',0.5,'Bb4'],['the',0.5,'A4'],['window',1.5,'G4'],['pane',2,'E4']] },
+          { section: 'Verse 1', chords: ['Fmaj7', 'Dm7'], words: [['Upright',1,'A4'],['bass',1,'C5'],['is',0.5,'Bb4'],['walking',1.5,'A4'],['nice',1,'G4'],['and',0.5,'F4'],['slow',2,'D4']] },
+          { section: 'Verse 1', chords: ['Gm7', 'C7'], words: [['Washing',1,'G4'],['every',1,'A4'],['weekday',1.5,'Bb4'],['care',1,'A4'],['away',2.5,'G4']] },
+          { section: 'Chorus', chords: ['Bbmaj7', 'C7'], words: [['Stay',1.5,'D5'],['a',0.5,'C5'],['little',1,'Bb4'],['longer',1.5,'A4'],['in',0.5,'G4'],['this',0.5,'F4'],['glow',2,'G4']] },
+          { section: 'Chorus', chords: ['Am7', 'Dm7'], words: [['Velvet',1,'C5'],['chords',1,'A4'],['and',0.5,'G4'],['candlelight',2,'F4'],['below',2.5,'D4']] },
+          { section: 'Chorus', chords: ['Gm7', 'C7'], words: [['No',1,'G4'],['one',0.5,'A4'],['needs',1,'Bb4'],['to',0.5,'A4'],['hurry',1.5,'G4'],['through',0.5,'F4'],['the',0.5,'E4'],['rain',2,'G4']] },
+          { section: 'Chorus', chords: ['Fmaj7', 'C7', 'Fmaj7'], words: [['Music',1,'A4'],['keeps',1,'G4'],['our',0.5,'F4'],['velvet',1.5,'E4'],['evening',1.5,'G4'],['warm',2,'F4']] }
+        ]
+      }),
+      buildSong({
+        code: '10105', title: 'Golden Hour Highway', artist: 'Redwood Porch',
+        genre: 'Folk', bpm: 104, keyRoot: 2, keyQuality: 'Maj', difficulty: 'Easy', style: 'folk',
+        introChords: ['D', 'A', 'Bm', 'G'], introBeats: 8, outroChord: 'D',
+        phrases: [
+          { section: 'Verse 1', chords: ['D', 'A'], words: [['Pack',1,'F#4'],['a',0.5,'G4'],['compass',1,'A4'],['and',0.5,'G4'],['an',0.5,'F#4'],['old',1,'E4'],['guitar',2.5,'E4']] },
+          { section: 'Verse 1', chords: ['Bm', 'G'], words: [['Leave',1,'D4'],['the',0.5,'E4'],['freeway',1.5,'F#4'],['for',0.5,'G4'],['the',0.5,'A4'],['gravel',1.5,'B4'],['bend',2,'G4']] },
+          { section: 'Verse 1', chords: ['D', 'A'], words: [['Amber',1,'A4'],['sunlight',1,'B4'],['spilling',1,'A4'],['on',0.5,'F#4'],['the',0.5,'D4'],['hood',1.5,'E4'],['again',2,'A4']] },
+          { section: 'Verse 1', chords: ['G', 'A'], words: [['Every',1,'G4'],['mile',1,'A4'],['is',0.5,'B4'],['calling',1.5,'A4'],['like',0.5,'G4'],['a',0.5,'F#4'],['friend',2,'E4']] },
+          { section: 'Chorus', chords: ['D', 'G'], words: [['Roll',1.5,'D5'],['the',0.5,'C#5'],['windows',1,'B4'],['down',1,'A4'],['at',0.5,'F#4'],['golden',1.5,'G4'],['hour',1.5,'B4']] },
+          { section: 'Chorus', chords: ['D', 'A'], words: [['Sing',1,'A4'],['along',1,'B4'],['to',0.5,'A4'],['every',1,'F#4'],['country',1.5,'E4'],['mile',2.5,'A4']] },
+          { section: 'Chorus', chords: ['Bm', 'G'], words: [['Wide',1.5,'B4'],['open',1,'A4'],['valley',1.5,'F#4'],['painted',1,'G4'],['bright',1,'A4'],['in',0.5,'B4'],['gold',1,'G4']] },
+          { section: 'Chorus', chords: ['A', 'D'], words: [['Taking',1,'A4'],['back',1,'G4'],['the',0.5,'F#4'],['long',1,'E4'],['road',1.5,'F#4'],['home',2.5,'D4']] }
+        ]
+      }),
+      buildSong({
+        code: '10106', title: 'Static on the Radio', artist: 'Voltage Union',
+        genre: 'Rock', bpm: 130, keyRoot: 4, keyQuality: 'Min', difficulty: 'Showstopper', style: 'rock',
+        introChords: ['Em', 'D', 'C', 'D'], introBeats: 8, outroChord: 'Em',
+        phrases: [
+          { section: 'Verse 1', chords: ['Em', 'D'], words: [['Plug',1,'E4'],['the',0.5,'G4'],['amp',1,'A4'],['in',0.5,'G4'],['feel',1,'B4'],['the',0.5,'A4'],['ceiling',1.5,'F#4'],['shake',1.5,'D4']] },
+          { section: 'Verse 1', chords: ['C', 'D'], words: [['Midnight',1,'G4'],['frequency',2,'A4'],['is',0.5,'G4'],['coming',1.5,'F#4'],['through',2.5,'D4']] },
+          { section: 'Verse 1', chords: ['Em', 'D'], words: [['Count',1,'E4'],['it',0.5,'G4'],['off',1,'B4'],['from',0.5,'A4'],['one',1,'G4'],['to',0.5,'F#4'],['four',1.5,'D4'],['right',0.5,'E4'],['now',1,'F#4']] },
+          { section: 'Verse 1', chords: ['C', 'B7'], words: [['Every',1,'G4'],['chord',1,'A4'],['is',0.5,'B4'],['electric',1.5,'A4'],['and',0.5,'G4'],['true',3,'F#4']] },
+          { section: 'Chorus', chords: ['Em', 'C'], words: [['Cut',1,'E5'],['through',1,'D5'],['the',0.5,'B4'],['static',1.5,'G4'],['on',0.5,'A4'],['the',0.5,'B4'],['radio',2.5,'C5']] },
+          { section: 'Chorus', chords: ['G', 'D'], words: [['Turn',1,'D5'],['every',1,'B4'],['speaker',1.5,'G4'],['till',0.5,'A4'],['the',0.5,'B4'],['walls',1.5,'A4'],['glow',1.5,'F#4']] },
+          { section: 'Chorus', chords: ['Em', 'C'], words: [['Hands',1,'E5'],['in',0.5,'D5'],['the',0.5,'B4'],['air',1,'A4'],['let',0.5,'G4'],['all',1,'A4'],['the',0.5,'B4'],['thunder',1.5,'C5'],['roll',1,'G4']] },
+          { section: 'Chorus', chords: ['D', 'Em'], words: [['We',0.5,'A4'],['are',0.5,'B4'],['the',0.5,'D5'],['signal',1.5,'B4'],['on',0.5,'A4'],['the',0.5,'G4'],['radio',3.5,'E4']] }
+        ]
+      }),
+      buildSong({
+        code: '10107', title: 'Bossa by the Bay', artist: 'Sol & Breeze',
+        genre: 'World', lang: 'English', bpm: 106, keyRoot: 0, keyQuality: 'Maj', difficulty: 'Medium', style: 'jazz',
+        introChords: ['Cmaj7', 'Dm7', 'G7', 'Cmaj7'], introBeats: 8, outroChord: 'Cmaj7',
+        phrases: [
+          { section: 'Verse 1', chords: ['Cmaj7', 'Am7'], words: [['Warm',1.5,'G4'],['sand',0.5,'A4'],['whispering',2,'G4'],['along',1,'E4'],['the',0.5,'D4'],['shore',2,'E4']] },
+          { section: 'Verse 1', chords: ['Dm7', 'G7'], words: [['Palm',1,'F4'],['leaves',1,'G4'],['swaying',1.5,'A4'],['to',0.5,'G4'],['a',0.5,'F4'],['gentle',1.5,'D4'],['beat',1.5,'G4']] },
+          { section: 'Verse 1', chords: ['Cmaj7', 'Am7'], words: [['Nylon',1,'E4'],['strings',1,'G4'],['are',0.5,'A4'],['dancing',1.5,'B4'],['in',0.5,'A4'],['the',0.5,'G4'],['sun',2.5,'E4']] },
+          { section: 'Verse 1', chords: ['Dm7', 'G7'], words: [['Salt',1,'F4'],['and',0.5,'G4'],['citrus',1.5,'A4'],['floating',1.5,'G4'],['in',0.5,'F4'],['the',0.5,'E4'],['breeze',2,'D4']] },
+          { section: 'Chorus', chords: ['Fmaj7', 'G7'], words: [['Sway',1.5,'A4'],['with',0.5,'B4'],['me',1,'C5'],['bossa',1.5,'B4'],['by',0.5,'A4'],['the',0.5,'G4'],['bay',2,'B4']] },
+          { section: 'Chorus', chords: ['Em7', 'Am7'], words: [['Let',1,'B4'],['the',0.5,'A4'],['ocean',1.5,'G4'],['carry',1.5,'E4'],['time',1,'G4'],['away',2,'A4']] },
+          { section: 'Chorus', chords: ['Dm7', 'G7'], words: [['No',1,'F4'],['rush',1,'A4'],['today',1.5,'G4'],['just',0.5,'F4'],['hear',1,'E4'],['the',0.5,'D4'],['rhythm',1.5,'G4'],['play',1,'B4']] },
+          { section: 'Chorus', chords: ['Cmaj7', 'G7', 'Cmaj7'], words: [['Sunset',1,'G4'],['smiling',1.5,'E4'],['bossa',1.5,'D4'],['by',0.5,'E4'],['the',0.5,'G4'],['bay',2.5,'C4']] }
+        ]
+      }),
+      buildSong({
+        code: '10108', title: 'Raise a Glass Together', artist: 'The Encore Crew',
+        genre: 'Party', bpm: 126, keyRoot: 7, keyQuality: 'Maj', difficulty: 'Easy', style: 'pop',
+        introChords: ['G', 'C', 'D', 'G'], introBeats: 8, outroChord: 'G',
+        phrases: [
+          { section: 'Verse 1', chords: ['G', 'C'], words: [['Everyone',1.5,'G4'],['is',0.5,'A4'],['gathered',1,'B4'],['round',1,'G4'],['the',0.5,'A4'],['table',1.5,'C5'],['now',1.5,'E4']] },
+          { section: 'Verse 1', chords: ['D', 'G'], words: [['Stories',1,'A4'],['getting',1,'B4'],['louder',1,'A4'],['with',0.5,'G4'],['a',0.5,'F#4'],['friendly',1.5,'A4'],['cheer',2,'G4']] },
+          { section: 'Verse 1', chords: ['G', 'C'], words: [['Pass',1,'B4'],['the',0.5,'A4'],['mic',1,'G4'],['around',1.5,'B4'],['and',0.5,'C5'],['take',1,'D5'],['the',0.5,'C5'],['spotlight',1.5,'E4']] },
+          { section: 'Verse 1', chords: ['C', 'D'], words: [['Best',1,'G4'],['night',1,'A4'],['of',0.5,'B4'],['the',0.5,'C5'],['entire',2,'A4'],['year',2.5,'D4']] },
+          { section: 'Chorus', chords: ['G', 'D'], words: [['Hey!',1,'D5'],['Raise',1,'B4'],['a',0.5,'C5'],['glass',1,'D5'],['together',2,'C5'],['one',0.5,'B4'],['more',1,'A4'],['time',1,'F#4']] },
+          { section: 'Chorus', chords: ['Em', 'C'], words: [['Here',1,'G4'],['is',0.5,'A4'],['to',0.5,'B4'],['the',0.5,'C5'],['laughter',1.5,'B4'],['and',0.5,'A4'],['the',0.5,'G4'],['rhyme',2.5,'E4']] },
+          { section: 'Chorus', chords: ['G', 'D'], words: [['Clap',1,'D5'],['your',0.5,'C5'],['hands',1,'B4'],['and',0.5,'A4'],['sing',1,'G4'],['it',0.5,'A4'],['out',1,'B4'],['so',0.5,'C5'],['loud',1.5,'A4']] },
+          { section: 'Chorus', chords: ['C', 'D', 'G'], words: [['Cheers',1,'G4'],['to',0.5,'A4'],['every',1,'B4'],['single',1,'A4'],['friend',1.5,'F#4'],['around',2.5,'G4']] }
+        ]
+      }),
+      buildSong({
+        code: '10109', title: 'Silver Rain in Autumn', artist: 'Maya Sterling',
+        genre: 'Ballad', bpm: 78, keyRoot: 2, keyQuality: 'Min', difficulty: 'Showstopper', style: 'ballad',
+        introChords: ['Dm', 'Bb', 'C', 'Am'], introBeats: 8, outroChord: 'Dm',
+        phrases: [
+          { section: 'Verse 1', chords: ['Dm', 'Bb'], words: [['Maple',1,'D4'],['leaves',1,'F4'],['are',0.5,'G4'],['drifting',1.5,'A4'],['past',1,'G4'],['the',0.5,'F4'],['gate',2,'F4']] },
+          { section: 'Verse 1', chords: ['C', 'Am'], words: [['Footsteps',1,'G4'],['fading',1,'A4'],['quietly',2,'G4'],['in',0.5,'F4'],['silver',1.5,'E4'],['mist',1.5,'C4']] },
+          { section: 'Verse 1', chords: ['Dm', 'Bb'], words: [['I',1,'D4'],['still',1,'F4'],['keep',1,'A4'],['the',0.5,'Bb4'],['postcard',1.5,'A4'],['from',0.5,'G4'],['that',0.5,'F4'],['train',1.5,'D4']] },
+          { section: 'Verse 1', chords: ['Gm', 'A7'], words: [['Every',1,'G4'],['memory',1.5,'A4'],['still',1,'Bb4'],['lingers',1.5,'A4'],['here',2.5,'E4']] },
+          { section: 'Chorus', chords: ['Dm', 'Bb'], words: [['Fall',1.5,'D5'],['soft',1,'C5'],['silver',1.5,'Bb4'],['rain',1.5,'A4'],['on',0.5,'G4'],['autumn',1.5,'F4']] },
+          { section: 'Chorus', chords: ['C', 'Am'], words: [['Wash',1,'G4'],['the',0.5,'A4'],['distance',1.5,'C5'],['back',1,'B4'],['to',0.5,'A4'],['where',1,'G4'],['we',0.5,'F4'],['stood',1.5,'E4']] },
+          { section: 'Chorus', chords: ['Gm', 'Dm'], words: [['Even',1,'G4'],['when',0.5,'A4'],['the',0.5,'Bb4'],['days',1,'A4'],['grow',1,'G4'],['cool',1.5,'F4'],['and',0.5,'E4'],['gray',1.5,'D4']] },
+          { section: 'Chorus', chords: ['Bb', 'A7', 'Dm'], words: [['Your',1,'F4'],['song',1,'G4'],['remains',2,'A4'],['inside',1.5,'E4'],['my',0.5,'C#4'],['heart',1.5,'D4']] }
+        ]
+      }),
+      buildSong({
+        code: '10110', title: 'Roller Rink Fever', artist: 'Velvet Disco Co.',
+        genre: 'Party', bpm: 120, keyRoot: 5, keyQuality: 'Maj', difficulty: 'Medium', style: 'pop',
+        introChords: ['F', 'Dm', 'Bb', 'C'], introBeats: 8, outroChord: 'F',
+        phrases: [
+          { section: 'Verse 1', chords: ['F', 'Dm'], words: [['Lace',1,'A4'],['up',0.5,'G4'],['the',0.5,'F4'],['wheels',1,'A4'],['and',0.5,'C5'],['glide',1.5,'A4'],['across',1,'G4'],['the',0.5,'F4'],['floor',1,'D4']] },
+          { section: 'Verse 1', chords: ['Bb', 'C'], words: [['Mirror',1,'Bb4'],['ball',1,'A4'],['is',0.5,'G4'],['spinning',1.5,'F4'],['sparks',1,'G4'],['in',0.5,'A4'],['space',2,'G4']] },
+          { section: 'Verse 1', chords: ['F', 'Dm'], words: [['Bassline',1,'F4'],['bouncing',1,'A4'],['high',1,'C5'],['and',0.5,'Bb4'],['feeling',1.5,'A4'],['right',2.5,'F4']] },
+          { section: 'Verse 1', chords: ['Bb', 'C'], words: [['Everybody',2,'D5'],['moving',1,'C5'],['at',0.5,'Bb4'],['the',0.5,'A4'],['same',1,'G4'],['bright',1,'A4'],['pace',1.5,'G4']] },
+          { section: 'Chorus', chords: ['F', 'Bb'], words: [['Spin',1,'C5'],['around!',1.5,'D5'],['Roller',1,'C5'],['rink',1,'A4'],['fever',1.5,'Bb4'],['tonight',1.5,'D4']] },
+          { section: 'Chorus', chords: ['C', 'F'], words: [['Catch',1,'G4'],['the',0.5,'A4'],['groove',1,'Bb4'],['under',1,'A4'],['neon',1.5,'G4'],['spotlight',2.5,'A4']] },
+          { section: 'Chorus', chords: ['Dm', 'Bb'], words: [['Slide',1,'A4'],['to',0.5,'G4'],['the',0.5,'F4'],['left',1,'D4'],['now',1,'F4'],['glide',1.5,'G4'],['to',0.5,'A4'],['the',0.5,'Bb4'],['right',1,'D4']] },
+          { section: 'Chorus', chords: ['C', 'F'], words: [['Keep',1,'G4'],['the',0.5,'A4'],['music',1.5,'C5'],['rolling',1.5,'G4'],['all',1,'A4'],['night',2,'F4']] }
+        ]
+      }),
+      buildSong({
+        code: '10111', title: 'Southern Cross Lullaby', artist: 'Aotearoa Acoustic',
+        genre: 'Folk', bpm: 84, keyRoot: 0, keyQuality: 'Maj', difficulty: 'Easy', style: 'waltz',
+        beatsPerBar: 3, introChords: ['C', 'G'], introBeats: 6, outroChord: 'C',
+        phrases: [
+          { section: 'Verse 1', chords: ['C', 'F'], words: [['High',1,'E4'],['above',1,'G4'],['the',1,'C5'],['quiet',1.5,'B4'],['bay',1.5,'A4']] },
+          { section: 'Verse 1', chords: ['C', 'G'], words: [['Four',1,'G4'],['bright',1,'E4'],['stars',1,'C4'],['begin',1.5,'D4'],['to',0.5,'E4'],['shine',1,'D4']] },
+          { section: 'Verse 1', chords: ['Am', 'F'], words: [['Ocean',1,'E4'],['breeze',1,'A4'],['is',1,'G4'],['singing',1.5,'F4'],['low',1.5,'A4']] },
+          { section: 'Verse 1', chords: ['G', 'C'], words: [['Guiding',1,'G4'],['every',1,'F4'],['boat',1,'E4'],['back',1,'D4'],['home',2,'C4']] },
+          { section: 'Chorus', chords: ['F', 'C'], words: [['Drift',1.5,'A4'],['to',0.5,'B4'],['sleep',1,'C5'],['my',1,'B4'],['wanderer',2,'G4']] },
+          { section: 'Chorus', chords: ['G', 'Am'], words: [['Moonlight',1,'G4'],['paints',1,'A4'],['the',1,'B4'],['harbor',1.5,'A4'],['wide',1.5,'E4']] },
+          { section: 'Chorus', chords: ['F', 'G'], words: [['Underneath',1.5,'F4'],['the',0.5,'G4'],['Southern',1,'A4'],['Cross',1,'G4'],['tonight',2,'B4']] },
+          { section: 'Chorus', chords: ['C', 'G', 'C'], words: [['Safe',1,'C5'],['until',1.5,'G4'],['the',0.5,'F4'],['morning',1.5,'E4'],['light',1.5,'C4']] }
+        ]
+      }),
+      buildSong({
+        code: '10112', title: 'Neon Arcade Dreams', artist: 'Pixel Pulse',
+        genre: 'Pop', bpm: 116, keyRoot: 9, keyQuality: 'Min', difficulty: 'Medium', style: 'pop',
+        introChords: ['Am', 'F', 'C', 'G'], introBeats: 8, outroChord: 'Am',
+        phrases: [
+          { section: 'Verse 1', chords: ['Am', 'F'], words: [['Drop',1,'A4'],['a',0.5,'G4'],['token',1,'E4'],['watch',1,'A4'],['the',0.5,'B4'],['high',1,'C5'],['score',1,'A4'],['glow',1.5,'F4']] },
+          { section: 'Verse 1', chords: ['C', 'G'], words: [['Synthesizer',2,'G4'],['arpeggios',2,'E4'],['in',0.5,'F4'],['stereo',2.5,'D4']] },
+          { section: 'Verse 1', chords: ['Am', 'F'], words: [['Level',1,'E4'],['after',1,'G4'],['level',1,'A4'],['flying',1,'C5'],['side',1,'B4'],['by',0.5,'A4'],['side',2,'F4']] },
+          { section: 'Verse 1', chords: ['C', 'G'], words: [['Chasing',1,'G4'],['horizons',2,'A4'],['where',0.5,'G4'],['the',0.5,'E4'],['starships',1.5,'D4'],['glide',2,'G4']] },
+          { section: 'Chorus', chords: ['Am', 'F'], words: [['Living',1,'C5'],['in',0.5,'B4'],['our',0.5,'A4'],['neon',1.5,'C5'],['arcade',1.5,'B4'],['dreams',2.5,'A4']] },
+          { section: 'Chorus', chords: ['C', 'G'], words: [['Press',1,'G4'],['start',1,'A4'],['and',0.5,'B4'],['light',1,'C5'],['up',0.5,'B4'],['every',1.5,'A4'],['screen',2,'G4']] },
+          { section: 'Chorus', chords: ['Am', 'F'], words: [['Zero',1,'E4'],['gravity',1.5,'G4'],['and',0.5,'A4'],['endless',1.5,'C5'],['energy',2.5,'A4']] },
+          { section: 'Chorus', chords: ['G', 'Am'], words: [['Forever',1.5,'B4'],['young',1,'C5'],['in',0.5,'B4'],['arcade',1.5,'A4'],['dreams',3,'A4']] }
+        ]
+      }),
+      buildSong({
+        code: '10113', title: 'Sunday Morning Toast', artist: 'Sunny Side Duo',
+        genre: 'Pop', bpm: 108, keyRoot: 7, keyQuality: 'Maj', difficulty: 'Easy', style: 'folk',
+        introChords: ['G', 'C', 'G', 'D'], introBeats: 8, outroChord: 'G',
+        phrases: [
+          { section: 'Verse 1', chords: ['G', 'C'], words: [['Curtains',1,'B4'],['open',1,'A4'],['up',0.5,'G4'],['to',0.5,'A4'],['golden',1.5,'B4'],['blue',1.5,'C5'],['skies',1.5,'G4']] },
+          { section: 'Verse 1', chords: ['G', 'D'], words: [['Kettle',1,'B4'],['whistling',1.5,'A4'],['a',0.5,'G4'],['happy',1.5,'A4'],['little',1,'G4'],['tune',2,'F#4']] },
+          { section: 'Verse 1', chords: ['G', 'C'], words: [['No',1,'G4'],['alarm',1,'A4'],['clock',1,'B4'],['ringing',1.5,'C5'],['on',0.5,'B4'],['the',0.5,'A4'],['shelf',2,'G4']] },
+          { section: 'Verse 1', chords: ['C', 'D'], words: [['Just',1,'E4'],['cinnamon',1.5,'G4'],['and',0.5,'A4'],['jam',1.5,'B4'],['before',1,'A4'],['noon',2,'A4']] },
+          { section: 'Chorus', chords: ['G', 'C'], words: [['Oh,',1,'D5'],['it',0.5,'C5'],['is',0.5,'B4'],['a',0.5,'A4'],['Sunday',1.5,'B4'],['morning',1.5,'C5'],['toast',2,'G4']] },
+          { section: 'Chorus', chords: ['D', 'G'], words: [['Doing',1,'A4'],['nothing',1.5,'B4'],['that',0.5,'A4'],['we',0.5,'G4'],['love',1.5,'F#4'],['the',0.5,'A4'],['most',2,'G4']] },
+          { section: 'Chorus', chords: ['Em', 'C'], words: [['Hum',1,'B4'],['along',1,'A4'],['and',0.5,'G4'],['stretch',1.5,'E4'],['out',1,'G4'],['in',0.5,'A4'],['the',0.5,'B4'],['sun',1.5,'C5']] },
+          { section: 'Chorus', chords: ['D', 'G'], words: [['Sweetest',1,'A4'],['day',1,'B4'],['has',0.5,'A4'],['only',1.5,'F#4'],['just',1,'A4'],['begun',2.5,'G4']] }
+        ]
+      }),
+      buildSong({
+        code: '10114', title: 'Starlight Slow Dance', artist: 'Grand Ballroom Ensemble',
+        genre: 'Classic', bpm: 86, keyRoot: 5, keyQuality: 'Maj', difficulty: 'Easy', style: 'waltz',
+        beatsPerBar: 3, introChords: ['F', 'C7'], introBeats: 6, outroChord: 'F',
+        phrases: [
+          { section: 'Verse 1', chords: ['F', 'Bb'], words: [['Take',1,'A4'],['my',1,'C5'],['hand',1,'A4'],['as',1,'G4'],['strings',1,'F4'],['begin',1,'D4']] },
+          { section: 'Verse 1', chords: ['C7', 'F'], words: [['One',1,'G4'],['two',1,'A4'],['three',1,'Bb4'],['across',1.5,'A4'],['the',0.5,'G4'],['hall',1,'F4']] },
+          { section: 'Verse 1', chords: ['Dm', 'Gm'], words: [['Chandeliers',2,'A4'],['reflect',1,'F4'],['your',1,'G4'],['gentle',1,'A4'],['smile',1,'Bb4']] },
+          { section: 'Verse 1', chords: ['C7', 'F'], words: [['Time',1,'C5'],['stands',1,'Bb4'],['still',1,'A4'],['for',1,'G4'],['us',1,'E4'],['tonight',1,'F4']] },
+          { section: 'Chorus', chords: ['Bb', 'F'], words: [['Waltz',1.5,'D5'],['with',0.5,'C5'],['me',1,'Bb4'],['in',1,'A4'],['starlight',2,'C5']] },
+          { section: 'Chorus', chords: ['Gm', 'C7'], words: [['Spinning',1,'Bb4'],['softly',1,'A4'],['on',1,'G4'],['the',1,'F4'],['floor',2,'G4']] },
+          { section: 'Chorus', chords: ['F', 'Bb'], words: [['Every',1,'A4'],['step',1,'C5'],['is',1,'A4'],['pure',1,'G4'],['delight',2,'F4']] },
+          { section: 'Chorus', chords: ['C7', 'F'], words: [['Hold',1,'G4'],['me',1,'A4'],['close',1,'Bb4'],['for',1,'G4'],['evermore',2,'F4']] }
+        ]
+      }),
+      buildSong({
+        code: '10115', title: 'Countdown to Tomorrow', artist: 'Festival Lights',
+        genre: 'Party', bpm: 128, keyRoot: 2, keyQuality: 'Maj', difficulty: 'Medium', style: 'pop',
+        introChords: ['D', 'A', 'Bm', 'G'], introBeats: 8, outroChord: 'D',
+        phrases: [
+          { section: 'Verse 1', chords: ['D', 'A'], words: [['Confetti',1.5,'F#4'],['waiting',1,'A4'],['in',0.5,'B4'],['the',0.5,'A4'],['rafters',1.5,'E4'],['up',1,'F#4'],['above',1.5,'A4']] },
+          { section: 'Verse 1', chords: ['Bm', 'G'], words: [['Ten',1,'B4'],['seconds',1,'A4'],['left',1,'F#4'],['upon',1,'G4'],['the',0.5,'A4'],['tower',1.5,'B4'],['clock',1.5,'G4']] },
+          { section: 'Verse 1', chords: ['D', 'A'], words: [['Look',1,'D5'],['around',1,'C#5'],['the',0.5,'B4'],['room',1,'A4'],['at',0.5,'F#4'],['every',1.5,'E4'],['shining',1.5,'A4'],['face',0.5,'F#4']] },
+          { section: 'Verse 1', chords: ['G', 'A'], words: [['Ready',1,'G4'],['for',0.5,'A4'],['the',0.5,'B4'],['next',1,'A4'],['big',1,'G4'],['leap',1.5,'F#4'],['ahead',2,'E4']] },
+          { section: 'Chorus', chords: ['D', 'A'], words: [['Five!',1,'D5'],['Four!',1,'C#5'],['Three!',1,'B4'],['Two!',1,'A4'],['Countdown',1.5,'B4'],['to',0.5,'A4'],['tomorrow!',2,'E4']] },
+          { section: 'Chorus', chords: ['Bm', 'G'], words: [['Fireworks',1.5,'F#4'],['exploding',1.5,'A4'],['in',0.5,'B4'],['the',0.5,'C#5'],['midnight',1.5,'D5'],['sky',2,'B4']] },
+          { section: 'Chorus', chords: ['D', 'A'], words: [['Jump',1,'D5'],['up',0.5,'C#5'],['high',1,'B4'],['and',0.5,'A4'],['shout',1,'F#4'],['out',1,'A4'],['with',0.5,'B4'],['the',0.5,'A4'],['crowd',1.5,'E4']] },
+          { section: 'Chorus', chords: ['G', 'A', 'D'], words: [['Welcome',1,'G4'],['to',0.5,'A4'],['a',0.5,'B4'],['brand',1,'A4'],['new',1,'F#4'],['dawn',1.5,'E4'],['tonight!',2,'D4']] }
+        ]
+      }),
+      buildSong({
+        code: '10116', title: 'Echoes of the Canyon', artist: 'Highland Trails',
+        genre: 'Folk', bpm: 98, keyRoot: 4, keyQuality: 'Min', difficulty: 'Medium', style: 'rock',
+        introChords: ['Em', 'G', 'D', 'Em'], introBeats: 8, outroChord: 'Em',
+        phrases: [
+          { section: 'Verse 1', chords: ['Em', 'G'], words: [['Red',1,'E4'],['stone',1,'G4'],['cliffs',1,'B4'],['are',0.5,'A4'],['glowing',1.5,'G4'],['in',0.5,'E4'],['the',0.5,'G4'],['west',2,'B4']] },
+          { section: 'Verse 1', chords: ['D', 'Em'], words: [['River',1,'A4'],['carving',1,'G4'],['silver',1.5,'F#4'],['far',1,'D4'],['below',3,'E4']] },
+          { section: 'Verse 1', chords: ['Em', 'G'], words: [['Call',1,'E4'],['your',0.5,'G4'],['name',1,'B4'],['across',1.5,'A4'],['the',0.5,'G4'],['open',1.5,'B4'],['ridge',1.5,'D5']] },
+          { section: 'Verse 1', chords: ['C', 'D'], words: [['Hear',1,'C5'],['the',0.5,'B4'],['valley',1.5,'A4'],['answer',1.5,'G4'],['soft',1,'F#4'],['and',0.5,'E4'],['low',1.5,'D4']] },
+          { section: 'Chorus', chords: ['G', 'D'], words: [['Echoes',1.5,'D5'],['of',0.5,'B4'],['the',0.5,'G4'],['canyon',1.5,'B4'],['ringing',1.5,'A4'],['clear',2,'F#4']] },
+          { section: 'Chorus', chords: ['Em', 'C'], words: [['Wild',1,'G4'],['wind',1,'A4'],['singing',1.5,'B4'],['through',0.5,'A4'],['the',0.5,'G4'],['pines',3,'G4']] },
+          { section: 'Chorus', chords: ['G', 'D'], words: [['Every',1,'B4'],['trail',1,'D5'],['leads',1,'B4'],['higher',1.5,'A4'],['to',0.5,'G4'],['the',0.5,'F#4'],['stars',2,'A4']] },
+          { section: 'Chorus', chords: ['C', 'D', 'Em'], words: [['Free',1,'G4'],['beneath',1.5,'A4'],['the',0.5,'B4'],['canyon',1.5,'A4'],['skies',3,'E4']] }
+        ]
+      })
+    ];
+
+    // =========================================================================
+    // 3. SAFE PERSISTENCE & APPLICATION STATE
+    // =========================================================================
+    const STORAGE_KEY = 'songbox_karaoke_v1';
+    function loadSaved() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : {};
+      } catch {
+        return {};
+      }
+    }
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          favorites: Array.from(state.favorites),
+          queue: state.queue,
+          history: state.history.slice(0, 30),
+          customSongs: state.customSpecs
+        }));
+      } catch {
+        // Storage unavailable in restricted sandbox; fail silently
+      }
+    }
+
+    const saved = loadSaved();
+    const customSpecs = Array.isArray(saved.customSongs) ? saved.customSpecs || saved.customSongs : [];
+    const hydratedCustom = customSpecs.map(spec => buildSong({ ...spec, custom: true }));
+
+    const state = {
+      songs: [...BUILTIN_SONGS, ...hydratedCustom],
+      customSpecs: customSpecs,
+      favorites: new Set(Array.isArray(saved.favorites) ? saved.favorites : ['10101', '10108']),
+      queue: Array.isArray(saved.queue) ? saved.queue : [
+        { id: 'q_init_1', code: '10108', singer: 'Alex' },
+        { id: 'q_init_2', code: '10102', singer: 'Maya' }
+      ],
+      history: Array.isArray(saved.history) ? saved.history : [],
+      currentCode: '10101',
+      currentSinger: 'Guest',
+      isPlaying: false,
+      currentBeat: 0,
+      transpose: 0,
+      tempoScale: 1.0,
+      guideOn: true,
+      drumsOn: true,
+      backingVol: 0.75,
+      guideVol: 0.65,
+      echoLevel: 0.25,
+      autoNext: true,
+      stageFocus: false,
+      activeDeckTab: 'songbook',
+      activeMobileTab: 'stage',
+      selectedGenre: 'All',
+      searchQuery: '',
+      sortBy: 'code',
+      keypadDigits: '',
+      micEnabled: false,
+      micPitchMidi: null,
+      scoreRunning: 0,
+      scoreSamples: 0,
+      scoreHits: 0,
+      scoreTimingAcc: 0,
+      scoreOverlayOpen: false,
+      autoNextTimer: null
+    };
+
+    function getSongByCode(code) {
+      return state.songs.find(s => s.code === code) || state.songs[0];
+    }
+
+    function getCurrentSong() {
+      return getSongByCode(state.currentCode);
+    }
+
+    function getEffectiveBpm(song) {
+      return Math.round(song.bpm * state.tempoScale);
+    }
+
+    function beatToSeconds(beat, song) {
+      const bpm = song.bpm * state.tempoScale;
+      return (beat / bpm) * 60;
+    }
+
+    function formatTime(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${m}:${r < 10 ? '0' : ''}${r}`;
+    }
+
+    function getTransposedKeyLabel(song) {
+      const idx = ((song.keyRoot + state.transpose) % 12 + 12) % 12;
+      const sign = state.transpose > 0 ? `+${state.transpose}` : `${state.transpose}`;
+      return `${NOTE_NAMES[idx]} ${song.keyQuality} (${sign})`;
+    }
+
+    // =========================================================================
+    // 4. WEB AUDIO ENGINE (Backing Synth + Vocal Guide + Crowd FX + Mic Pitch)
+    // =========================================================================
+    let audioCtx = null;
+    let masterGain = null;
+    let backingGain = null;
+    let guideGain = null;
+    let echoSend = null;
+    let echoDelay = null;
+    let echoFeedback = null;
+    let customAudioEl = null;
+
+    // Live Mic Pitch state
+    let micStream = null;
+    let micAnalyser = null;
+    let micBuffer = null;
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AC();
+
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 0.85;
+        masterGain.connect(audioCtx.destination);
+
+        backingGain = audioCtx.createGain();
+        backingGain.gain.value = state.backingVol;
+        backingGain.connect(masterGain);
+
+        guideGain = audioCtx.createGain();
+        guideGain.gain.value = state.guideOn ? state.guideVol : 0;
+        guideGain.connect(masterGain);
+
+        // Warm stage echo bus
+        echoSend = audioCtx.createGain();
+        echoSend.gain.value = state.echoLevel * 0.45;
+        echoDelay = audioCtx.createDelay(1.0);
+        echoDelay.delayTime.value = 0.24;
+        echoFeedback = audioCtx.createGain();
+        echoFeedback.gain.value = 0.32;
+        const echoFilter = audioCtx.createBiquadFilter();
+        echoFilter.type = 'lowpass';
+        echoFilter.frequency.value = 2400;
+
+        echoSend.connect(echoDelay);
+        echoDelay.connect(echoFilter);
+        echoFilter.connect(echoFeedback);
+        echoFeedback.connect(echoDelay);
+        echoFilter.connect(masterGain);
+
+        guideGain.connect(echoSend);
+        backingGain.connect(echoSend);
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function updateMixerGains() {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      backingGain.gain.setTargetAtTime(state.backingVol, now, 0.03);
+      guideGain.gain.setTargetAtTime(state.guideOn ? state.guideVol : 0, now, 0.03);
+      echoSend.gain.setTargetAtTime(state.echoLevel * 0.45, now, 0.04);
+      if (customAudioEl) {
+        customAudioEl.volume = Math.min(1, state.backingVol);
+        customAudioEl.playbackRate = state.tempoScale;
+      }
+    }
+
+    // Warm electric piano chord voice
+    function playChordHit(midis, bassMidi, durationSec, style, now) {
+      if (!audioCtx) return;
+      const transpose = state.transpose;
+
+      // Bass note (warm triangle + sine sub)
+      const bassOsc = audioCtx.createOscillator();
+      const bassEnv = audioCtx.createGain();
+      bassOsc.type = style === 'rock' ? 'sawtooth' : 'triangle';
+      const bassFilter = audioCtx.createBiquadFilter();
+      bassFilter.type = 'lowpass';
+      bassFilter.frequency.value = style === 'rock' ? 520 : 380;
+      bassOsc.frequency.setValueAtTime(midiToFreq(bassMidi + transpose), now);
+      bassEnv.gain.setValueAtTime(0.001, now);
+      bassEnv.gain.linearRampToValueAtTime(0.24, now + 0.02);
+      bassEnv.gain.exponentialRampToValueAtTime(0.001, now + Math.max(0.18, durationSec * 0.92));
+      bassOsc.connect(bassFilter);
+      bassFilter.connect(bassEnv);
+      bassEnv.connect(backingGain);
+      bassOsc.start(now);
+      bassOsc.stop(now + Math.max(0.2, durationSec));
+
+      // Chord pad / keys
+      midis.forEach((m, idx) => {
+        const osc = audioCtx.createOscillator();
+        const env = audioCtx.createGain();
+        const filter = audioCtx.createBiquadFilter();
+        osc.type = style === 'rock' ? 'sawtooth' : (style === 'jazz' ? 'sine' : 'triangle');
+        filter.type = 'lowpass';
+        filter.frequency.value = style === 'rock' ? 1400 : 1800;
+
+        const strumDelay = style === 'folk' || style === 'ballad' ? idx * 0.028 : 0;
+        const start = now + strumDelay;
+        osc.frequency.setValueAtTime(midiToFreq(m + transpose), start);
+        const peak = (style === 'rock' ? 0.065 : 0.08) / Math.sqrt(midis.length);
+        env.gain.setValueAtTime(0.0008, start);
+        env.gain.linearRampToValueAtTime(peak, start + 0.025);
+        env.gain.exponentialRampToValueAtTime(0.0008, start + Math.max(0.2, durationSec * 0.92));
+
+        osc.connect(filter);
+        filter.connect(env);
+        env.connect(backingGain);
+        osc.start(start);
+        osc.stop(start + Math.max(0.25, durationSec));
+      });
+    }
+
+    // Warm flute/bell vocal guide melody note
+    function playGuideNote(midi, durationSec, now) {
+      if (!audioCtx || midi === null) return;
+      const freq = midiToFreq(midi + state.transpose);
+      const osc = audioCtx.createOscillator();
+      const osc2 = audioCtx.createOscillator();
+      const env = audioCtx.createGain();
+      const filter = audioCtx.createBiquadFilter();
+
+      osc.type = 'triangle';
+      osc2.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      osc2.frequency.setValueAtTime(freq * 2, now);
+
+      filter.type = 'lowpass';
+      filter.frequency.value = 2600;
+
+      const osc2Gain = audioCtx.createGain();
+      osc2Gain.gain.value = 0.14;
+
+      env.gain.setValueAtTime(0.001, now);
+      env.gain.linearRampToValueAtTime(0.22, now + 0.025);
+      env.gain.setValueAtTime(0.18, now + Math.max(0.05, durationSec * 0.65));
+      env.gain.exponentialRampToValueAtTime(0.001, now + Math.max(0.12, durationSec));
+
+      osc.connect(filter);
+      osc2.connect(osc2Gain);
+      osc2Gain.connect(filter);
+      filter.connect(env);
+      env.connect(guideGain);
+
+      osc.start(now);
+      osc2.start(now);
+      osc.stop(now + Math.max(0.14, durationSec + 0.02));
+      osc2.stop(now + Math.max(0.14, durationSec + 0.02));
+    }
+
+    // Synthesized drum kit hits
+    let noiseBuffer = null;
+    function getNoiseBuffer() {
+      if (!noiseBuffer && audioCtx) {
+        const len = audioCtx.sampleRate * 1.2;
+        noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      }
+      return noiseBuffer;
+    }
+
+    function playDrumStep(stepInBar, beatsPerBar, style, now) {
+      if (!audioCtx || !state.drumsOn) return;
+      // stepInBar is in half-beats (0, 1, 2, 3, 4, 5, 6, 7 for 4/4; 0..5 for 3/4)
+      const isKick = stepInBar === 0 || (beatsPerBar === 4 && style !== 'ballad' && stepInBar === 4) || (style === 'rock' && stepInBar === 5);
+      const isSnare = (beatsPerBar === 4 && (stepInBar === 2 || stepInBar === 6)) || (beatsPerBar === 3 && stepInBar === 4);
+      const isHat = style !== 'ballad' ? (stepInBar % 1 === 0) : (stepInBar % 2 === 0);
+
+      if (isKick) {
+        const osc = audioCtx.createOscillator();
+        const env = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(125, now);
+        osc.frequency.exponentialRampToValueAtTime(42, now + 0.11);
+        env.gain.setValueAtTime(style === 'ballad' ? 0.2 : 0.34, now);
+        env.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        osc.connect(env);
+        env.connect(backingGain);
+        osc.start(now);
+        osc.stop(now + 0.17);
+      }
+
+      if (isSnare) {
+        const src = audioCtx.createBufferSource();
+        src.buffer = getNoiseBuffer();
+        const hp = audioCtx.createBiquadFilter();
+        hp.type = 'bandpass';
+        hp.frequency.value = 1800;
+        const env = audioCtx.createGain();
+        env.gain.setValueAtTime(style === 'ballad' ? 0.08 : 0.16, now);
+        env.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        src.connect(hp);
+        hp.connect(env);
+        env.connect(backingGain);
+        src.start(now);
+        src.stop(now + 0.13);
+      }
+
+      if (isHat) {
+        const src = audioCtx.createBufferSource();
+        src.buffer = getNoiseBuffer();
+        const hp = audioCtx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 7500;
+        const env = audioCtx.createGain();
+        const accent = stepInBar % 2 === 0 ? 0.055 : 0.03;
+        env.gain.setValueAtTime(accent, now);
+        env.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+        src.connect(hp);
+        hp.connect(env);
+        env.connect(backingGain);
+        src.start(now);
+        src.stop(now + 0.05);
+      }
+    }
+
+    // KTV Crowd Sound Effects
+    function triggerCrowdFx(type) {
+      ensureAudio();
+      const now = audioCtx.currentTime;
+      if (type === 'applause') {
+        for (let i = 0; i < 14; i++) {
+          const t = now + i * 0.075 + Math.random() * 0.03;
+          const src = audioCtx.createBufferSource();
+          src.buffer = getNoiseBuffer();
+          const bp = audioCtx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.value = 900 + Math.random() * 1400;
+          const env = audioCtx.createGain();
+          const swell = Math.sin((i / 14) * Math.PI);
+          env.gain.setValueAtTime(0.001, t);
+          env.gain.linearRampToValueAtTime(0.14 * swell + 0.04, t + 0.02);
+          env.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+          src.connect(bp); bp.connect(env); env.connect(masterGain);
+          src.start(t); src.stop(t + 0.16);
+        }
+      } else if (type === 'fanfare') {
+        const notes = [60, 64, 67, 72];
+        notes.forEach((m, i) => {
+          const t = now + i * 0.095;
+          const osc = audioCtx.createOscillator();
+          const env = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(midiToFreq(m), t);
+          env.gain.setValueAtTime(0.001, t);
+          env.gain.linearRampToValueAtTime(0.18, t + 0.02);
+          env.gain.exponentialRampToValueAtTime(0.001, t + (i === 3 ? 0.55 : 0.18));
+          osc.connect(env); env.connect(masterGain);
+          osc.start(t); osc.stop(t + 0.58);
+        });
+      } else if (type === 'tambourine') {
+        for (let i = 0; i < 3; i++) {
+          const t = now + i * 0.07;
+          const src = audioCtx.createBufferSource();
+          src.buffer = getNoiseBuffer();
+          const hp = audioCtx.createBiquadFilter();
+          hp.type = 'highpass';
+          hp.frequency.value = 6500;
+          const env = audioCtx.createGain();
+          env.gain.setValueAtTime(0.14, t);
+          env.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+          src.connect(hp); hp.connect(env); env.connect(masterGain);
+          src.start(t); src.stop(t + 0.1);
+        }
+      } else if (type === 'chime') {
+        [76, 81, 84, 88].forEach((m, i) => {
+          const t = now + i * 0.055;
+          const osc = audioCtx.createOscillator();
+          const env = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(midiToFreq(m), t);
+          env.gain.setValueAtTime(0.12, t);
+          env.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+          osc.connect(env); env.connect(masterGain);
+          osc.start(t); osc.stop(t + 0.36);
+        });
+      }
+    }
+
+    // Optional Live Microphone Pitch Detection (Autocorrelation)
+    async function toggleMic() {
+      if (state.micEnabled) {
+        stopMic();
+        showToast('Microphone pitch monitor off');
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast('Mic not supported in this browser — using Guide Pitch mode');
+        return;
+      }
+      try {
+        ensureAudio();
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const src = audioCtx.createMediaStreamSource(micStream);
+        micAnalyser = audioCtx.createAnalyser();
+        micAnalyser.fftSize = 2048;
+        micBuffer = new Float32Array(micAnalyser.fftSize);
+        src.connect(micAnalyser);
+        state.micEnabled = true;
+        updateMicUI();
+        showToast('Live Mic pitch scoring active!');
+      } catch {
+        showToast('Mic access unavailable — Guide Pitch scoring active');
+      }
+    }
+
+    function stopMic() {
+      if (micStream) {
+        micStream.getTracks().forEach(t => t.stop());
+        micStream = null;
+      }
+      micAnalyser = null;
+      state.micEnabled = false;
+      state.micPitchMidi = null;
+      updateMicUI();
+    }
+
+    function detectMicMidi() {
+      if (!state.micEnabled || !micAnalyser || !micBuffer || !audioCtx) return null;
+      micAnalyser.getFloatTimeDomainData(micBuffer);
+      let rms = 0;
+      for (let i = 0; i < micBuffer.length; i++) rms += micBuffer[i] * micBuffer[i];
+      rms = Math.sqrt(rms / micBuffer.length);
+      if (rms < 0.015) return null;
+
+      // Simple bounded autocorrelation for vocal pitch (80 Hz - 900 Hz)
+      const sr = audioCtx.sampleRate;
+      const minLag = Math.floor(sr / 900);
+      const maxLag = Math.floor(sr / 80);
+      let bestLag = -1;
+      let bestCorr = 0;
+      for (let lag = minLag; lag <= maxLag; lag++) {
+        let corr = 0;
+        for (let i = 0; i < 1024; i++) {
+          corr += micBuffer[i] * micBuffer[i + lag];
+        }
+        if (corr > bestCorr) {
+          bestCorr = corr;
+          bestLag = lag;
+        }
+      }
+      if (bestLag <= 0) return null;
+      const freq = sr / bestLag;
+      return 69 + 12 * Math.log2(freq / 440);
+    }
+
+    // =========================================================================
+    // 5. PLAYBACK SCHEDULER & SYNCHRONIZATION LOOP
+    // =========================================================================
+    let rafId = null;
+    let lastFrameTime = 0;
+    let scheduledChordIdx = 0;
+    let scheduledMelodyIdx = 0;
+    let lastDrumHalfBeat = -1;
+    let lastRenderedLineIdx = -2;
+
+    function resetSchedulersForBeat(beat) {
+      const song = getCurrentSong();
+      scheduledChordIdx = song.chords.findIndex(c => c.beat >= beat - 0.01);
+      if (scheduledChordIdx === -1) scheduledChordIdx = song.chords.length;
+      scheduledMelodyIdx = song.melodyEvents.findIndex(m => m.beat >= beat - 0.01);
+      if (scheduledMelodyIdx === -1) scheduledMelodyIdx = song.melodyEvents.length;
+      lastDrumHalfBeat = Math.floor(beat * 2) - 1;
+      lastRenderedLineIdx = -2;
+    }
+
+    function startPlayback() {
+      ensureAudio();
+      const song = getCurrentSong();
+      if (state.scoreOverlayOpen) hideScoreOverlay();
+      if (state.currentBeat >= song.totalBeats - 0.1) {
+        state.currentBeat = 0;
+        resetScoring();
+      }
+      resetSchedulersForBeat(state.currentBeat);
+      state.isPlaying = true;
+      lastFrameTime = performance.now();
+
+      if (song.audioUrl) {
+        if (!customAudioEl || customAudioEl.src !== song.audioUrl) {
+          if (customAudioEl) customAudioEl.pause();
+          customAudioEl = new Audio(song.audioUrl);
+        }
+        customAudioEl.currentTime = beatToSeconds(state.currentBeat, song);
+        customAudioEl.volume = state.backingVol;
+        customAudioEl.playbackRate = state.tempoScale;
+        customAudioEl.play().catch(() => {});
+      }
+
+      updatePlayButtons();
+      if (!rafId) rafId = requestAnimationFrame(tick);
+    }
+
+    function pausePlayback() {
+      state.isPlaying = false;
+      if (customAudioEl) customAudioEl.pause();
+      updatePlayButtons();
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      drawPitchCanvas();
+    }
+
+    function togglePlayPause() {
+      if (state.isPlaying) pausePlayback();
+      else startPlayback();
+    }
+
+    function seekToBeat(beat) {
+      const song = getCurrentSong();
+      state.currentBeat = Math.max(0, Math.min(song.totalBeats, beat));
+      resetSchedulersForBeat(state.currentBeat);
+      if (customAudioEl && song.audioUrl) {
+        customAudioEl.currentTime = beatToSeconds(state.currentBeat, song);
+      }
+      renderStageFrame();
+    }
+
+    function resetScoring() {
+      state.scoreRunning = 0;
+      state.scoreSamples = 0;
+      state.scoreHits = 0;
+      state.scoreTimingAcc = 0;
+      document.getElementById('live-score-chip').textContent = '0 pts';
+    }
+
+    function loadSong(code, autoPlay = false, singerName = null) {
+      pausePlayback();
+      hideScoreOverlay();
+      if (customAudioEl) {
+        customAudioEl.pause();
+        customAudioEl = null;
+      }
+      state.currentCode = code;
+      if (singerName) {
+        state.currentSinger = singerName;
+        document.getElementById('active-singer-input').value = singerName;
+      }
+      state.currentBeat = 0;
+      state.transpose = 0;
+      state.tempoScale = 1.0;
+      resetScoring();
+      resetSchedulersForBeat(0);
+      updateStageMetadata();
+      updateMixerReadouts();
+      renderStageFrame();
+      renderSongbook();
+      renderQueue();
+      if (autoPlay) startPlayback();
+    }
+
+    function playNextFromQueue(autoPlay = true) {
+      hideScoreOverlay();
+      if (state.queue.length > 0) {
+        const nextItem = state.queue.shift();
+        saveState();
+        loadSong(nextItem.code, autoPlay, nextItem.singer);
+        showToast(`Now playing: ${getSongByCode(nextItem.code).title} (${nextItem.singer})`);
+      } else {
+        // Cycle to next catalog song if queue is empty
+        const idx = state.songs.findIndex(s => s.code === state.currentCode);
+        const nextSong = state.songs[(idx + 1) % state.songs.length];
+        loadSong(nextSong.code, autoPlay);
+        showToast(`Queue empty — loaded #${nextSong.code} ${nextSong.title}`);
+      }
+    }
+
+    function tick(nowMs) {
+      if (!state.isPlaying) return;
+      const dt = Math.min(0.1, (nowMs - lastFrameTime) / 1000);
+      lastFrameTime = nowMs;
+
+      const song = getCurrentSong();
+      const beatsPerSec = (song.bpm * state.tempoScale) / 60;
+      state.currentBeat += dt * beatsPerSec;
+
+      // Schedule Web Audio events (skip backing synth chords/drums if custom audio file is playing)
+      const audioNow = audioCtx ? audioCtx.currentTime : 0;
+      const useSynthBacking = !song.audioUrl;
+
+      if (useSynthBacking) {
+        while (scheduledChordIdx < song.chords.length && song.chords[scheduledChordIdx].beat <= state.currentBeat) {
+          const ch = song.chords[scheduledChordIdx];
+          const durSec = ch.dur / beatsPerSec;
+          playChordHit(ch.notes, ch.bass, durSec, song.style, audioNow);
+          scheduledChordIdx++;
+        }
+
+        const currHalfBeat = Math.floor(state.currentBeat * 2);
+        if (currHalfBeat > lastDrumHalfBeat) {
+          const stepInBar = currHalfBeat % (song.beatsPerBar * 2);
+          playDrumStep(stepInBar, song.beatsPerBar, song.style, audioNow);
+          lastDrumHalfBeat = currHalfBeat;
+        }
+      }
+
+      while (scheduledMelodyIdx < song.melodyEvents.length && song.melodyEvents[scheduledMelodyIdx].beat <= state.currentBeat) {
+        const ev = song.melodyEvents[scheduledMelodyIdx];
+        const durSec = ev.dur / beatsPerSec;
+        if (state.guideOn) {
+          playGuideNote(ev.midi, durSec, audioNow);
+        }
+        scheduledMelodyIdx++;
+      }
+
+      // Live pitch detection & scoring update
+      updateLiveScoring(song);
+
+      // Update UI frame
+      renderStageFrame();
+
+      if (state.currentBeat >= song.totalBeats) {
+        state.currentBeat = song.totalBeats;
+        pausePlayback();
+        finishSongPerformance(song);
+        return;
+      }
+
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function updateLiveScoring(song) {
+      const activeEvent = song.melodyEvents.find(ev => state.currentBeat >= ev.beat && state.currentBeat <= ev.beat + ev.dur);
+      if (state.micEnabled) {
+        state.micPitchMidi = detectMicMidi();
+      } else {
+        state.micPitchMidi = null;
+      }
+
+      if (activeEvent) {
+        state.scoreSamples++;
+        if (state.micEnabled && state.micPitchMidi !== null) {
+          const target = activeEvent.midi + state.transpose;
+          // Compare octave-folded pitch class distance for forgiving karaoke scoring
+          const diff = Math.abs(((state.micPitchMidi - target + 6) % 12 + 12) % 12 - 6);
+          if (diff <= 1.8) state.scoreHits += 1.0;
+          else if (diff <= 3.0) state.scoreHits += 0.6;
+          else state.scoreHits += 0.25;
+        } else if (!state.micEnabled) {
+          // Practice / Guide scoring progression when singing without mic
+          state.scoreHits += 0.88 + Math.sin(state.currentBeat * 1.7) * 0.08;
+        }
+        const pct = Math.min(100, Math.round((state.scoreHits / Math.max(1, state.scoreSamples)) * 100));
+        state.scoreRunning = pct;
+        document.getElementById('live-score-chip').textContent = `${pct} pts`;
+      }
+    }
+
+    function finishSongPerformance(song) {
+      const base = state.scoreSamples > 0 ? Math.round((state.scoreHits / state.scoreSamples) * 100) : 88;
+      const pitch = Math.min(100, Math.max(68, base + (state.micEnabled ? 0 : Math.floor(Math.random() * 5))));
+      const timing = Math.min(100, Math.max(70, base + Math.floor(Math.random() * 6 - 2)));
+      const energy = Math.min(100, Math.max(74, Math.round((pitch + timing) / 2 + 3)));
+      const total = Math.min(100, Math.round(pitch * 0.45 + timing * 0.35 + energy * 0.2));
+
+      let grade = 'B', msg = 'Solid karaoke session!';
+      if (total >= 93) { grade = 'S'; msg = 'Showstopping performance — crowd goes wild!'; }
+      else if (total >= 85) { grade = 'A'; msg = 'Great vocal control and rhythm!'; }
+      else if (total >= 75) { grade = 'B'; msg = 'Nice groove — try another round!'; }
+      else { grade = 'C'; msg = 'Fun energy — keep singing!'; }
+
+      // Record in history
+      state.history.unshift({
+        code: song.code,
+        title: song.title,
+        artist: song.artist,
+        singer: state.currentSinger || 'Guest',
+        score: total,
+        grade,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      });
+      saveState();
+      renderHistory();
+
+      // Show score card + fanfare
+      triggerCrowdFx('fanfare');
+      document.getElementById('final-score-num').textContent = total;
+      document.getElementById('final-score-grade').textContent = grade;
+      document.getElementById('final-score-msg').textContent = msg;
+      document.getElementById('score-pitch').textContent = `${pitch}%`;
+      document.getElementById('score-timing').textContent = `${timing}%`;
+      document.getElementById('score-energy').textContent = `${energy}%`;
+      document.getElementById('score-overlay').classList.remove('hidden');
+      state.scoreOverlayOpen = true;
+
+      // Auto-advance countdown if queue has songs and Auto-next is enabled
+      const cdWrap = document.getElementById('next-song-countdown-wrap');
+      if (state.autoNext && state.queue.length > 0) {
+        const nextSong = getSongByCode(state.queue[0].code);
+        document.getElementById('next-song-countdown-title').textContent = `${nextSong.title} (${state.queue[0].singer})`;
+        let secs = 6;
+        document.getElementById('next-song-countdown-sec').textContent = secs;
+        cdWrap.classList.remove('hidden');
+        clearInterval(state.autoNextTimer);
+        state.autoNextTimer = setInterval(() => {
+          secs--;
+          document.getElementById('next-song-countdown-sec').textContent = Math.max(0, secs);
+          if (secs <= 0) {
+            clearInterval(state.autoNextTimer);
+            playNextFromQueue(true);
+          }
+        }, 1000);
+      } else {
+        cdWrap.classList.add('hidden');
+      }
+    }
+
+    function hideScoreOverlay() {
+      clearInterval(state.autoNextTimer);
+      document.getElementById('score-overlay').classList.add('hidden');
+      state.scoreOverlayOpen = false;
+    }
+
+    // =========================================================================
+    // 6. STAGE LYRICS & PITCH CANVAS RENDERING
+    // =========================================================================
+    const pitchCanvas = document.getElementById('pitch-canvas');
+    const pitchCtx = pitchCanvas.getContext('2d');
+
+    function getThemeColors() {
+      const cs = getComputedStyle(document.documentElement);
+      const get = (v, fb) => (cs.getPropertyValue(v) || '').trim() || fb;
+      return {
+        bg: get('--content', '#18181b'),
+        border: get('--border', '#27272a'),
+        muted: get('--muted-foreground', '#a1a1aa'),
+        fg: get('--foreground', '#fafafa'),
+        primary: get('--primary', '#2563eb'),
+        success: get('--success', '#16a34a'),
+        chart2: get('--chart-2', '#0ea5e9')
+      };
+    }
+
+    function drawPitchCanvas() {
+      const rect = pitchCanvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.round(rect.width * dpr);
+      const h = Math.round(rect.height * dpr);
+      if (pitchCanvas.width !== w || pitchCanvas.height !== h) {
+        pitchCanvas.width = w;
+        pitchCanvas.height = h;
+      }
+
+      const ctx = pitchCtx;
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      const W = rect.width;
+      const H = rect.height;
+      const colors = getThemeColors();
+
+      // Background
+      ctx.fillStyle = colors.bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle staff lines
+      ctx.strokeStyle = colors.border;
+      ctx.lineWidth = 1;
+      for (let i = 1; i <= 4; i++) {
+        const y = Math.round((H / 5) * i) + 0.5;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(W, y);
+        ctx.stroke();
+      }
+
+      const song = getCurrentSong();
+      const beat = state.currentBeat;
+      const windowBeats = 10; // Visible window in beats
+      const playheadX = W * 0.24;
+      const pxPerBeat = (W - playheadX) / (windowBeats * 0.76);
+
+      // Compute MIDI pitch range for this song
+      let minM = 57, maxM = 74;
+      if (song.melodyEvents.length) {
+        const mids = song.melodyEvents.map(e => e.midi + state.transpose);
+        minM = Math.min(...mids) - 3;
+        maxM = Math.max(...mids) + 3;
+      }
+      const midiToY = (m) => {
+        const norm = (m - minM) / Math.max(1, maxM - minM);
+        return H - 14 - norm * (H - 28);
+      };
+
+      // Draw beat grid ticks
+      const firstBeat = Math.floor(beat - 3);
+      const lastBeat = Math.ceil(beat + windowBeats);
+      ctx.strokeStyle = colors.border;
+      for (let b = firstBeat; b <= lastBeat; b++) {
+        if (b < 0) continue;
+        const x = playheadX + (b - beat) * pxPerBeat;
+        if (x < 0 || x > W) continue;
+        ctx.globalAlpha = (b % song.beatsPerBar === 0) ? 0.65 : 0.25;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, H);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
+      // Draw melody note bars
+      const barH = 9;
+      song.melodyEvents.forEach(ev => {
+        const x = playheadX + (ev.beat - beat) * pxPerBeat;
+        const bw = Math.max(8, ev.dur * pxPerBeat - 2);
+        if (x + bw < 0 || x > W) return;
+        const y = midiToY(ev.midi + state.transpose) - barH / 2;
+        const isCurrent = beat >= ev.beat && beat <= ev.beat + ev.dur;
+        const isPast = beat > ev.beat + ev.dur;
+
+        // Base note bar
+        ctx.fillStyle = isPast ? colors.muted : colors.primary;
+        ctx.globalAlpha = isCurrent ? 1 : (isPast ? 0.35 : 0.42);
+        ctx.beginPath();
+        ctx.roundRect(x, y, bw, barH, 4);
+        ctx.fill();
+
+        // Active fill progress inside bar
+        if (isCurrent) {
+          const prog = Math.max(0, Math.min(1, (beat - ev.beat) / ev.dur));
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = colors.success;
+          ctx.beginPath();
+          ctx.roundRect(x, y, Math.max(4, bw * prog), barH, 4);
+          ctx.fill();
+        }
+      });
+      ctx.globalAlpha = 1;
+
+      // Playhead vertical line
+      ctx.strokeStyle = colors.fg;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(playheadX, 4);
+      ctx.lineTo(playheadX, H - 4);
+      ctx.stroke();
+
+      // Singer pitch indicator dot on playhead
+      const activeEv = song.melodyEvents.find(ev => beat >= ev.beat && beat <= ev.beat + ev.dur);
+      let dotMidi = null;
+      if (state.micEnabled && state.micPitchMidi !== null) {
+        dotMidi = state.micPitchMidi;
+      } else if (state.isPlaying && activeEv) {
+        dotMidi = activeEv.midi + state.transpose;
+      }
+      if (dotMidi !== null) {
+        const clamped = Math.max(minM, Math.min(maxM, dotMidi));
+        const dy = midiToY(clamped);
+        ctx.fillStyle = state.micEnabled ? colors.chart2 : colors.success;
+        ctx.beginPath();
+        ctx.arc(playheadX, dy, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = colors.bg;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    function renderStageFrame() {
+      const song = getCurrentSong();
+      const beat = state.currentBeat;
+
+      // Time & slider
+      const elapsedSec = beatToSeconds(beat, song);
+      const totalSec = beatToSeconds(song.totalBeats, song);
+      document.getElementById('time-elapsed').textContent = formatTime(elapsedSec);
+      document.getElementById('time-total').textContent = formatTime(totalSec);
+      const sliderVal = song.totalBeats > 0 ? Math.round((beat / song.totalBeats) * 1000) : 0;
+      document.getElementById('progress-slider').value = sliderVal;
+
+      // Determine active line & next line
+      let activeIdx = -1;
+      for (let i = 0; i < song.lines.length; i++) {
+        const ln = song.lines[i];
+        const nextStart = i + 1 < song.lines.length ? song.lines[i + 1].startBeat : song.totalBeats;
+        if (beat >= ln.startBeat - 0.15 && beat < nextStart - 0.15) {
+          activeIdx = i;
+          break;
+        }
+      }
+
+      // Countdown before first lyric line
+      const firstLineStart = song.lines.length ? song.lines[0].startBeat : 4;
+      const cdRow = document.getElementById('countdown-row');
+      const dots = cdRow.querySelectorAll('.countdown-dot');
+      const cdText = document.getElementById('countdown-text');
+
+      if (beat < firstLineStart && beat >= Math.max(0, firstLineStart - 4)) {
+        const remaining = firstLineStart - beat;
+        const lit = 4 - Math.floor(remaining);
+        cdRow.classList.remove('opacity-0');
+        dots.forEach((d, idx) => {
+          if (idx < lit) {
+            d.className = 'countdown-dot w-2.5 h-2.5 rounded-full bg-[var(--primary)] beat-active';
+          } else {
+            d.className = 'countdown-dot w-2.5 h-2.5 rounded-full bg-[var(--border)]';
+          }
+        });
+        cdText.textContent = remaining <= 1 ? 'Sing!' : `${Math.ceil(remaining)}`;
+      } else {
+        cdRow.classList.add('opacity-0');
+      }
+
+      const currEl = document.getElementById('lyric-current');
+      const nextEl = document.getElementById('lyric-next');
+      const secEl = document.getElementById('stage-section-label');
+      const miniLyric = document.getElementById('mini-lyric');
+
+      if (activeIdx === -1) {
+        if (lastRenderedLineIdx !== -1) {
+          lastRenderedLineIdx = -1;
+          const upcoming = song.lines[0];
+          currEl.innerHTML = `<span class="text-[var(--muted-foreground)] font-medium text-lg sm:text-xl">${beat < firstLineStart ? 'Instrumental Intro' : 'Outro — Great Job!'}</span>`;
+          nextEl.textContent = upcoming && beat < firstLineStart ? upcoming.words.map(w => w.text).join(' ') : '';
+          secEl.textContent = beat < firstLineStart ? 'Intro' : 'Outro';
+          miniLyric.textContent = upcoming ? upcoming.words.map(w => w.text).join(' ') : song.artist;
+        }
+      } else {
+        const ln = song.lines[activeIdx];
+        const nextLn = song.lines[activeIdx + 1];
+        if (lastRenderedLineIdx !== activeIdx) {
+          lastRenderedLineIdx = activeIdx;
+          currEl.innerHTML = ln.words.map((w, idx) =>
+            `<span class="lyric-word" data-widx="${idx}">${escapeHtml(w.text)}<span class="lyric-fill" style="width:0%">${escapeHtml(w.text)}</span></span>`
+          ).join('');
+          nextEl.textContent = nextLn ? nextLn.words.map(w => w.text).join(' ') : '— Finale —';
+          secEl.textContent = ln.section;
+          miniLyric.textContent = ln.words.map(w => w.text).join(' ');
+        }
+
+        // Update smooth word wipe widths
+        const wordSpans = currEl.querySelectorAll('.lyric-word');
+        ln.words.forEach((w, idx) => {
+          const span = wordSpans[idx];
+          if (!span) return;
+          const fill = span.querySelector('.lyric-fill');
+          if (beat < w.beat) {
+            fill.style.width = '0%';
+            span.classList.remove('is-active', 'is-done');
+          } else if (beat >= w.beat + w.dur) {
+            fill.style.width = '100%';
+            span.classList.remove('is-active');
+            span.classList.add('is-done');
+          } else {
+            const pct = ((beat - w.beat) / Math.max(0.05, w.dur)) * 100;
+            fill.style.width = `${pct.toFixed(1)}%`;
+            span.classList.add('is-active');
+            span.classList.remove('is-done');
+          }
+        });
+      }
+
+      drawPitchCanvas();
+    }
+
+    // =========================================================================
+    // 7. UI RENDERERS (Songbook, Keypad, Queue, History, Metadata)
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function updateStageMetadata() {
+      const song = getCurrentSong();
+      document.getElementById('stage-code').textContent = `#${song.code}`;
+      document.getElementById('stage-title').textContent = song.title;
+      document.getElementById('stage-artist').textContent = `${song.artist} • ${song.genre}${song.custom ? ' • Custom' : ''}`;
+      document.getElementById('mini-code').textContent = `#${song.code}`;
+      document.getElementById('mini-title').textContent = song.title;
+
+      const isFav = state.favorites.has(song.code);
+      const favIcon = document.getElementById('stage-fav-icon');
+      favIcon.setAttribute('fill', isFav ? 'currentColor' : 'none');
+      document.getElementById('btn-stage-fav').classList.toggle('text-[var(--error)]', isFav);
+      document.getElementById('btn-stage-fav').classList.toggle('text-[var(--muted-foreground)]', !isFav);
+    }
+
+    function updateMixerReadouts() {
+      const song = getCurrentSong();
+      const keyLabel = getTransposedKeyLabel(song);
+      const effBpm = getEffectiveBpm(song);
+      const pct = Math.round(state.tempoScale * 100);
+
+      document.getElementById('stage-key-readout').textContent = keyLabel;
+      document.getElementById('stage-bpm-readout').textContent = `${effBpm} BPM`;
+      document.getElementById('mixer-key-display').textContent = keyLabel;
+      document.getElementById('mixer-tempo-display').textContent = `${pct}% • ${effBpm} BPM`;
+
+      document.getElementById('vol-backing-label').textContent = `${Math.round(state.backingVol * 100)}%`;
+      document.getElementById('vol-guide-label').textContent = `${Math.round(state.guideVol * 100)}%`;
+      document.getElementById('vol-echo-label').textContent = `${Math.round(state.echoLevel * 100)}%`;
+
+      document.getElementById('guide-state-text').textContent = state.guideOn ? 'ON' : 'OFF';
+      const guideBtn = document.getElementById('btn-toggle-guide');
+      guideBtn.setAttribute('aria-pressed', String(state.guideOn));
+      guideBtn.classList.toggle('bg-[var(--secondary)]', state.guideOn);
+      guideBtn.classList.toggle('bg-[var(--content)]', !state.guideOn);
+    }
+
+    function updateMicUI() {
+      const btn = document.getElementById('btn-toggle-mic');
+      const label = document.getElementById('mic-btn-label');
+      const status = document.getElementById('mic-status-label');
+      btn.setAttribute('aria-pressed', String(state.micEnabled));
+      btn.classList.toggle('bg-[var(--primary)]', state.micEnabled);
+      btn.classList.toggle('text-[var(--primary-foreground)]', state.micEnabled);
+      btn.classList.toggle('bg-[var(--content)]', !state.micEnabled);
+      btn.classList.toggle('text-[var(--foreground)]', !state.micEnabled);
+      label.textContent = state.micEnabled ? 'Mic ON' : 'Mic';
+      status.textContent = state.micEnabled ? 'Live Mic Pitch' : 'Guide Track';
+    }
+
+    function updatePlayButtons() {
+      document.getElementById('icon-play').classList.toggle('hidden', state.isPlaying);
+      document.getElementById('icon-pause').classList.toggle('hidden', !state.isPlaying);
+      document.getElementById('play-pause-label').textContent = state.isPlaying ? 'Pause' : 'Play';
+      document.getElementById('mini-icon-play').classList.toggle('hidden', state.isPlaying);
+      document.getElementById('mini-icon-pause').classList.toggle('hidden', !state.isPlaying);
+    }
+
+    function renderGenreFilters() {
+      const genres = ['All', 'Favorites', ...Array.from(new Set(state.songs.map(s => s.genre)))];
+      const container = document.getElementById('genre-filters');
+      container.innerHTML = genres.map(g => {
+        const active = state.selectedGenre === g;
+        const cls = active
+          ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-transparent'
+          : 'bg-[var(--content)] text-[var(--muted-foreground)] border-[var(--border)] hover:text-[var(--foreground)]';
+        return `<button data-genre="${escapeHtml(g)}" type="button" class="genre-pill px-2.5 py-1 rounded-md border text-xs font-medium whitespace-nowrap transition-colors ${cls}">${escapeHtml(g)}</button>`;
+      }).join('');
+    }
+
+    function renderSongbook() {
+      const q = state.searchQuery.trim().toLowerCase();
+      let list = state.songs.filter(s => {
+        if (state.selectedGenre === 'Favorites' && !state.favorites.has(s.code)) return false;
+        if (state.selectedGenre !== 'All' && state.selectedGenre !== 'Favorites' && s.genre !== state.selectedGenre) return false;
+        if (!q) return true;
+        return s.code.includes(q) || s.title.toLowerCase().includes(q) || s.artist.toLowerCase().includes(q) || s.genre.toLowerCase().includes(q);
+      });
+
+      const diffOrder = { 'Easy': 1, 'Medium': 2, 'Showstopper': 3 };
+      list.sort((a, b) => {
+        if (state.sortBy === 'title') return a.title.localeCompare(b.title);
+        if (state.sortBy === 'bpm') return b.bpm - a.bpm;
+        if (state.sortBy === 'difficulty') return (diffOrder[a.difficulty] || 2) - (diffOrder[b.difficulty] || 2);
+        return a.code.localeCompare(b.code);
+      });
+
+      const container = document.getElementById('songbook-list');
+      if (!list.length) {
+        container.innerHTML = `
+          <div class="py-10 text-center text-xs text-[var(--muted-foreground)]">
+            No matching songs found. Try clearing your filter or add a custom song.
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = list.map(s => {
+        const isCurrent = s.code === state.currentCode;
+        const isFav = state.favorites.has(s.code);
+        const durSec = formatTime((s.totalBeats / s.bpm) * 60);
+        const keyStr = `${NOTE_NAMES[s.keyRoot]} ${s.keyQuality}`;
+        return `
+          <div class="group p-2.5 rounded-lg border ${isCurrent ? 'border-[var(--primary)] bg-[var(--secondary)]/60' : 'border-[var(--card-border)] bg-[var(--content)] hover:border-[var(--border)]'} transition-colors">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2">
+                  <span class="font-mono text-xs font-semibold tabular-nums px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)]">${s.code}</span>
+                  <span class="text-xs sm:text-sm font-semibold truncate">${escapeHtml(s.title)}</span>
+                  ${isCurrent ? `<span class="text-xs font-mono text-[var(--primary)] shrink-0">Playing</span>` : ''}
+                </div>
+                <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--muted-foreground)]">
+                  <span class="truncate">${escapeHtml(s.artist)}</span>
+                  <span>•</span>
+                  <span>${escapeHtml(s.genre)}</span>
+                  <span>•</span>
+                  <span class="font-mono tabular-nums">${keyStr}</span>
+                  <span>•</span>
+                  <span class="font-mono tabular-nums">${s.bpm} BPM</span>
+                  <span>•</span>
+                  <span class="font-mono tabular-nums">${durSec}</span>
+                </div>
+              </div>
+
+              <button data-fav-code="${s.code}" type="button" title="Favorite" aria-label="Favorite ${escapeHtml(s.title)}"
+                class="p-1.5 rounded-md hover:bg-[var(--card)] ${isFav ? 'text-[var(--error)]' : 'text-[var(--muted-foreground)]'} transition-colors shrink-0">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="${isFav ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2">
+                  <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+                </svg>
+              </button>
+            </div>
+
+            <div class="mt-2 flex items-center gap-1.5">
+              <button data-play-code="${s.code}" type="button"
+                class="px-2.5 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 text-xs font-medium">
+                Sing Now
+              </button>
+              <button data-queue-code="${s.code}" type="button"
+                class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-xs font-medium">
+                + Reserve
+              </button>
+              <button data-next-code="${s.code}" type="button"
+                class="px-2 py-1 rounded-md text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+                Play Next
+              </button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderKeypad() {
+      const digits = state.keypadDigits;
+      const padded = digits.padEnd(5, '_').split('').join(' ');
+      document.getElementById('keypad-display').textContent = padded;
+
+      const box = document.getElementById('keypad-match-box');
+      if (!digits.length) {
+        box.innerHTML = `<span class="text-xs text-[var(--muted-foreground)]">Try 10101 – 10116, or press Surprise Me</span>`;
+        return;
+      }
+
+      const exact = state.songs.find(s => s.code === digits);
+      if (exact) {
+        box.innerHTML = `
+          <div class="text-xs font-semibold text-[var(--primary)]">${escapeHtml(exact.title)}</div>
+          <div class="text-xs text-[var(--muted-foreground)]">${escapeHtml(exact.artist)} • ${escapeHtml(exact.genre)} • ${exact.bpm} BPM</div>`;
+        return;
+      }
+
+      const partial = state.songs.filter(s => s.code.startsWith(digits));
+      if (partial.length > 0) {
+        const preview = partial.slice(0, 2).map(s => `<span class="font-mono text-[var(--foreground)]">${s.code}</span> ${escapeHtml(s.title)}`).join(' &nbsp;·&nbsp; ');
+        box.innerHTML = `
+          <div class="text-xs text-[var(--muted-foreground)]">${partial.length} matching code${partial.length > 1 ? 's' : ''}:</div>
+          <div class="text-xs truncate max-w-full mt-0.5">${preview}</div>`;
+      } else {
+        box.innerHTML = `<span class="text-xs text-[var(--error)]">No song matches code #${escapeHtml(digits)}</span>`;
+      }
+    }
+
+    function renderQueue() {
+      const count = state.queue.length;
+      document.getElementById('header-queue-count').textContent = count;
+      document.getElementById('deck-queue-badge').textContent = count;
+      document.getElementById('mobile-queue-badge').textContent = count;
+
+      const totalWaitSec = state.queue.reduce((acc, item) => {
+        const s = getSongByCode(item.code);
+        return acc + (s.totalBeats / s.bpm) * 60;
+      }, 0);
+      document.getElementById('queue-summary-text').textContent =
+        `${count} song${count === 1 ? '' : 's'} reserved${count ? ` • ~${formatTime(totalWaitSec)} total` : ''}`;
+
+      const list = document.getElementById('queue-list');
+      if (!count) {
+        list.innerHTML = `
+          <div class="py-10 text-center space-y-2 text-xs text-[var(--muted-foreground)]">
+            <p>Your reservation queue is empty.</p>
+            <p>Add tracks from the Songbook or type a 5-digit code on the Keypad.</p>
+          </div>`;
+        return;
+      }
+
+      list.innerHTML = state.queue.map((item, idx) => {
+        const s = getSongByCode(item.code);
+        return `
+          <div class="p-2.5 rounded-lg border border-[var(--card-border)] bg-[var(--content)] flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-5 text-center font-mono text-xs font-semibold text-[var(--muted-foreground)] tabular-nums shrink-0">${idx + 1}</span>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-mono text-xs text-[var(--muted-foreground)]">#${s.code}</span>
+                  <span class="text-xs font-semibold truncate">${escapeHtml(s.title)}</span>
+                </div>
+                <div class="text-xs text-[var(--muted-foreground)] truncate">
+                  Singer: <strong class="text-[var(--foreground)] font-medium">${escapeHtml(item.singer)}</strong> • ${escapeHtml(s.artist)}
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1 shrink-0">
+              <button data-q-play="${idx}" type="button" title="Play now" class="px-2 py-1 rounded bg-[var(--secondary)] hover:bg-[var(--primary)] hover:text-[var(--primary-foreground)] text-xs font-medium transition-colors">Play</button>
+              <button data-q-up="${idx}" type="button" title="Move up" ${idx === 0 ? 'disabled' : ''} class="p-1 rounded border border-[var(--border)] bg-[var(--card)] disabled:opacity-35 hover:bg-[var(--secondary)] text-xs">↑</button>
+              <button data-q-down="${idx}" type="button" title="Move down" ${idx === count - 1 ? 'disabled' : ''} class="p-1 rounded border border-[var(--border)] bg-[var(--card)] disabled:opacity-35 hover:bg-[var(--secondary)] text-xs">↓</button>
+              <button data-q-del="${idx}" type="button" title="Remove" class="p-1 rounded border border-[var(--border)] bg-[var(--card)] hover:text-[var(--error)] text-xs">✕</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderHistory() {
+      const list = document.getElementById('history-list');
+      document.getElementById('history-summary-text').textContent = `${state.history.length} performance${state.history.length === 1 ? '' : 's'} logged`;
+      if (!state.history.length) {
+        list.innerHTML = `<div class="py-10 text-center text-xs text-[var(--muted-foreground)]">Finish a song on stage to log your karaoke score here.</div>`;
+        return;
+      }
+
+      list.innerHTML = state.history.map(h => `
+        <div class="p-2.5 rounded-lg border border-[var(--card-border)] bg-[var(--content)] flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="font-mono text-xs text-[var(--muted-foreground)]">#${h.code}</span>
+              <span class="text-xs font-semibold truncate">${escapeHtml(h.title)}</span>
+            </div>
+            <div class="text-xs text-[var(--muted-foreground)] mt-0.5">
+              ${escapeHtml(h.singer)} • ${escapeHtml(h.time)}
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <div class="text-right">
+              <span class="px-2 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)] font-mono text-xs font-bold tabular-nums">${h.score} (${h.grade})</span>
+            </div>
+            <button data-play-code="${h.code}" type="button" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-xs font-medium">Again</button>
+          </div>
+        </div>`).join('');
+    }
+
+    // =========================================================================
+    // 8. QUEUE & FAVORITE MUTATIONS + TOASTS
+    // =========================================================================
+    function getReserveSinger() {
+      const val = document.getElementById('queue-singer-input').value.trim();
+      return val || state.currentSinger || 'Guest';
+    }
+
+    function addToQueue(code, priority = false) {
+      const song = getSongByCode(code);
+      const item = { id: `q_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, code: song.code, singer: getReserveSinger() };
+      if (priority) state.queue.unshift(item);
+      else state.queue.push(item);
+      saveState();
+      renderQueue();
+      showToast(`${priority ? 'Up next' : 'Reserved'}: #${song.code} ${song.title} (${item.singer})`);
+    }
+
+    function toggleFavorite(code) {
+      if (state.favorites.has(code)) state.favorites.delete(code);
+      else state.favorites.add(code);
+      saveState();
+      updateStageMetadata();
+      renderSongbook();
+    }
+
+    function showToast(message) {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'toast-anim pointer-events-auto px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium text-[var(--foreground)] shadow-lg';
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 200ms ease';
+        setTimeout(() => el.remove(), 220);
+      }, 2400);
+    }
+
+    // =========================================================================
+    // 9. RESPONSIVE NAVIGATION & STAGE FOCUS
+    // =========================================================================
+    function setDeckTab(tab) {
+      state.activeDeckTab = tab;
+      document.querySelectorAll('.deck-tab').forEach(btn => {
+        const active = btn.dataset.deckTab === tab;
+        btn.classList.toggle('border-[var(--primary)]', active);
+        btn.classList.toggle('text-[var(--foreground)]', active);
+        btn.classList.toggle('border-transparent', !active);
+        btn.classList.toggle('text-[var(--muted-foreground)]', !active);
+      });
+      document.querySelectorAll('.deck-panel').forEach(p => {
+        p.classList.toggle('hidden', p.id !== `panel-${tab}`);
+      });
+    }
+
+    function setMobileTab(tab) {
+      state.activeMobileTab = tab;
+      document.querySelectorAll('.mobile-tab').forEach(btn => {
+        const active = btn.dataset.mobileTab === tab;
+        btn.classList.toggle('border-[var(--primary)]', active);
+        btn.classList.toggle('text-[var(--foreground)]', active);
+        btn.classList.toggle('border-transparent', !active);
+        btn.classList.toggle('text-[var(--muted-foreground)]', !active);
+      });
+      applyResponsiveVisibility();
+      if (tab !== 'stage') setDeckTab(tab);
+      else drawPitchCanvas();
+    }
+
+    function applyResponsiveVisibility() {
+      const isDesktop = window.innerWidth >= 1024;
+      const stageCol = document.getElementById('stage-column');
+      const deckCol = document.getElementById('deck-column');
+      const mini = document.getElementById('mobile-mini-player');
+
+      if (isDesktop) {
+        stageCol.classList.remove('hidden');
+        if (state.stageFocus) {
+          deckCol.classList.add('hidden');
+          stageCol.classList.remove('lg:col-span-7');
+          stageCol.classList.add('lg:col-span-12');
+        } else {
+          deckCol.classList.remove('hidden');
+          stageCol.classList.remove('lg:col-span-12');
+          stageCol.classList.add('lg:col-span-7');
+        }
+        mini.classList.add('hidden');
+      } else {
+        stageCol.classList.remove('lg:col-span-12');
+        stageCol.classList.add('lg:col-span-7');
+        const showStage = state.activeMobileTab === 'stage';
+        stageCol.classList.toggle('hidden', !showStage);
+        deckCol.classList.toggle('hidden', showStage);
+        mini.classList.toggle('hidden', showStage);
+      }
+      drawPitchCanvas();
+    }
+
+    // =========================================================================
+    // 10. CUSTOM SONG CREATOR (AUTO-TIMED LYRICS + OPTIONAL AUDIO FILE)
+    // =========================================================================
+    const PROG_PRESETS = {
+      pop: { chords: ['C', 'G', 'Am', 'F'], scale: ['C4','D4','E4','G4','A4','C5'], keyRoot: 0, keyQuality: 'Maj', style: 'pop' },
+      ballad: { chords: ['G', 'Em', 'C', 'D'], scale: ['D4','E4','G4','A4','B4','D5'], keyRoot: 7, keyQuality: 'Maj', style: 'ballad' },
+      rock: { chords: ['Am', 'G', 'F', 'G'], scale: ['A3','C4','D4','E4','G4','A4'], keyRoot: 9, keyQuality: 'Min', style: 'rock' },
+      jazz: { chords: ['Fmaj7', 'Dm7', 'Gm7', 'C7'], scale: ['F4','G4','A4','Bb4','C5','D5'], keyRoot: 5, keyQuality: 'Maj', style: 'jazz' }
+    };
+
+    function createCustomSongSpec(title, artist, genre, bpm, progKey, rawLyrics, audioUrl) {
+      const preset = PROG_PRESETS[progKey] || PROG_PRESETS.pop;
+      const rawLines = rawLyrics.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const nextNum = 90001 + state.customSpecs.length;
+      const phrases = rawLines.map((line, lIdx) => {
+        const tokens = line.split(/\s+/).filter(Boolean);
+        const totalBeatsForLine = Math.max(4, Math.min(8, Math.ceil(tokens.length / 2) * 2));
+        const durEach = totalBeatsForLine / Math.max(1, tokens.length);
+        const c1 = preset.chords[(lIdx * 2) % preset.chords.length];
+        const c2 = preset.chords[(lIdx * 2 + 1) % preset.chords.length];
+        const words = tokens.map((tok, wIdx) => {
+          const note = preset.scale[(lIdx + wIdx * 2) % preset.scale.length];
+          return [tok, Number(durEach.toFixed(2)), note];
+        });
+        return {
+          section: lIdx < Math.ceil(rawLines.length / 2) ? 'Verse' : 'Chorus',
+          chords: [c1, c2],
+          words
+        };
+      });
+
+      return {
+        code: String(nextNum),
+        title,
+        artist,
+        genre,
+        bpm: Math.max(60, Math.min(160, parseInt(bpm, 10) || 108)),
+        keyRoot: preset.keyRoot,
+        keyQuality: preset.keyQuality,
+        difficulty: 'Easy',
+        style: preset.style,
+        introChords: preset.chords.slice(0, 2),
+        introBeats: 8,
+        outroChord: preset.chords[0],
+        phrases,
+        custom: true,
+        audioUrl: audioUrl || null
+      };
+    }
+
+    // =========================================================================
+    // 11. EVENT WIRING
+    // =========================================================================
+    // Playback & Transport
+    document.getElementById('btn-play-pause').addEventListener('click', togglePlayPause);
+    document.getElementById('btn-mini-play').addEventListener('click', togglePlayPause);
+    document.getElementById('btn-mini-open-stage').addEventListener('click', () => setMobileTab('stage'));
+    document.getElementById('btn-restart').addEventListener('click', () => { seekToBeat(0); resetScoring(); startPlayback(); });
+    document.getElementById('btn-skip-next').addEventListener('click', () => playNextFromQueue(true));
+    document.getElementById('btn-stage-fav').addEventListener('click', () => toggleFavorite(state.currentCode));
+
+    document.getElementById('progress-slider').addEventListener('input', (e) => {
+      const song = getCurrentSong();
+      const beat = (Number(e.target.value) / 1000) * song.totalBeats;
+      seekToBeat(beat);
+    });
+
+    document.getElementById('active-singer-input').addEventListener('input', (e) => {
+      state.currentSinger = e.target.value.trim() || 'Guest';
+    });
+
+    // Guide, Mic & Mobile Mixer drawer
+    document.getElementById('btn-toggle-guide').addEventListener('click', () => {
+      state.guideOn = !state.guideOn;
+      updateMixerReadouts();
+      updateMixerGains();
+    });
+    document.getElementById('btn-toggle-mic').addEventListener('click', toggleMic);
+    document.getElementById('btn-mobile-mixer').addEventListener('click', (e) => {
+      const panel = document.getElementById('mixer-panel');
+      const open = panel.classList.toggle('hidden');
+      e.currentTarget.setAttribute('aria-expanded', String(!open));
+    });
+
+    // Mixer Key / Tempo / Sliders / FX
+    document.getElementById('btn-key-down').addEventListener('click', () => { state.transpose = Math.max(-6, state.transpose - 1); updateMixerReadouts(); drawPitchCanvas(); });
+    document.getElementById('btn-key-up').addEventListener('click', () => { state.transpose = Math.min(6, state.transpose + 1); updateMixerReadouts(); drawPitchCanvas(); });
+    document.getElementById('btn-key-reset').addEventListener('click', () => { state.transpose = 0; updateMixerReadouts(); drawPitchCanvas(); });
+
+    document.getElementById('btn-tempo-down').addEventListener('click', () => { state.tempoScale = Math.max(0.75, Number((state.tempoScale - 0.05).toFixed(2))); updateMixerReadouts(); updateMixerGains(); });
+    document.getElementById('btn-tempo-up').addEventListener('click', () => { state.tempoScale = Math.min(1.25, Number((state.tempoScale + 0.05).toFixed(2))); updateMixerReadouts(); updateMixerGains(); });
+    document.getElementById('btn-tempo-reset').addEventListener('click', () => { state.tempoScale = 1.0; updateMixerReadouts(); updateMixerGains(); });
+
+    document.getElementById('slider-backing').addEventListener('input', (e) => { state.backingVol = Number(e.target.value) / 100; updateMixerReadouts(); updateMixerGains(); });
+    document.getElementById('slider-guide').addEventListener('input', (e) => { state.guideVol = Number(e.target.value) / 100; updateMixerReadouts(); updateMixerGains(); });
+    document.getElementById('slider-echo').addEventListener('input', (e) => { state.echoLevel = Number(e.target.value) / 100; updateMixerReadouts(); updateMixerGains(); });
+    document.getElementById('toggle-drums').addEventListener('change', (e) => { state.drumsOn = e.target.checked; });
+
+    document.querySelectorAll('.fx-btn').forEach(btn => {
+      btn.addEventListener('click', () => triggerCrowdFx(btn.dataset.fx));
+    });
+
+    // Score Overlay actions
+    document.getElementById('btn-score-replay').addEventListener('click', () => { hideScoreOverlay(); seekToBeat(0); resetScoring(); startPlayback(); });
+    document.getElementById('btn-score-next').addEventListener('click', () => playNextFromQueue(true));
+    document.getElementById('btn-score-dismiss').addEventListener('click', hideScoreOverlay);
+
+    // Stage Focus
+    document.getElementById('btn-stage-focus').addEventListener('click', () => {
+      state.stageFocus = !state.stageFocus;
+      document.getElementById('stage-focus-label').textContent = state.stageFocus ? 'Show Songbook' : 'Stage Focus';
+      applyResponsiveVisibility();
+    });
+
+    // Deck & Mobile Tabs
+    document.querySelectorAll('.deck-tab').forEach(btn => {
+      btn.addEventListener('click', () => setDeckTab(btn.dataset.deckTab));
+    });
+    document.querySelectorAll('.mobile-tab').forEach(btn => {
+      btn.addEventListener('click', () => setMobileTab(btn.dataset.mobileTab));
+    });
+
+    // Songbook Search, Filter, Sort & List Delegation
+    document.getElementById('song-search').addEventListener('input', (e) => {
+      state.searchQuery = e.target.value;
+      renderSongbook();
+    });
+    document.getElementById('song-sort').addEventListener('change', (e) => {
+      state.sortBy = e.target.value;
+      renderSongbook();
+    });
+    document.getElementById('genre-filters').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-genre]');
+      if (!btn) return;
+      state.selectedGenre = btn.dataset.genre;
+      renderGenreFilters();
+      renderSongbook();
+    });
+
+    document.getElementById('songbook-list').addEventListener('click', (e) => {
+      const playBtn = e.target.closest('[data-play-code]');
+      if (playBtn) {
+        loadSong(playBtn.dataset.playCode, true);
+        if (window.innerWidth < 1024) setMobileTab('stage');
+        return;
+      }
+      const qBtn = e.target.closest('[data-queue-code]');
+      if (qBtn) { addToQueue(qBtn.dataset.queueCode, false); return; }
+      const nextBtn = e.target.closest('[data-next-code]');
+      if (nextBtn) { addToQueue(nextBtn.dataset.nextCode, true); return; }
+      const favBtn = e.target.closest('[data-fav-code]');
+      if (favBtn) { toggleFavorite(favBtn.dataset.favCode); }
+    });
+
+    // Keypad
+    function handleKeypadKey(k) {
+      if (k === 'CLR') state.keypadDigits = '';
+      else if (k === 'BACK') state.keypadDigits = state.keypadDigits.slice(0, -1);
+      else if (/^\d$/.test(k) && state.keypadDigits.length < 5) state.keypadDigits += k;
+      renderKeypad();
+    }
+
+    document.querySelectorAll('.keypad-btn').forEach(btn => {
+      btn.addEventListener('click', () => handleKeypadKey(btn.dataset.key));
+    });
+
+    function resolveKeypadMatch() {
+      if (!state.keypadDigits) return null;
+      const exact = state.songs.find(s => s.code === state.keypadDigits);
+      if (exact) return exact;
+      const partial = state.songs.filter(s => s.code.startsWith(state.keypadDigits));
+      return partial.length === 1 ? partial[0] : null;
+    }
+
+    document.getElementById('btn-keypad-reserve').addEventListener('click', () => {
+      const match = resolveKeypadMatch();
+      if (!match) { showToast('Enter a valid 5-digit song code'); return; }
+      addToQueue(match.code, false);
+      state.keypadDigits = '';
+      renderKeypad();
+    });
+    document.getElementById('btn-keypad-play').addEventListener('click', () => {
+      const match = resolveKeypadMatch();
+      if (!match) { showToast('Enter a valid 5-digit song code'); return; }
+      loadSong(match.code, true, getReserveSinger());
+      state.keypadDigits = '';
+      renderKeypad();
+      if (window.innerWidth < 1024) setMobileTab('stage');
+    });
+    document.getElementById('btn-keypad-priority').addEventListener('click', () => {
+      const match = resolveKeypadMatch();
+      if (!match) { showToast('Enter a valid 5-digit song code'); return; }
+      addToQueue(match.code, true);
+      state.keypadDigits = '';
+      renderKeypad();
+    });
+    document.getElementById('btn-keypad-random').addEventListener('click', () => {
+      const pick = state.songs[Math.floor(Math.random() * state.songs.length)];
+      state.keypadDigits = pick.code;
+      renderKeypad();
+      showToast(`Random pick: #${pick.code} ${pick.title}`);
+    });
+
+    // Queue interactions
+    document.getElementById('toggle-auto-next').addEventListener('change', (e) => { state.autoNext = e.target.checked; });
+    document.getElementById('btn-queue-shuffle').addEventListener('click', () => {
+      for (let i = state.queue.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [state.queue[i], state.queue[j]] = [state.queue[j], state.queue[i]];
+      }
+      saveState();
+      renderQueue();
+      showToast('Queue shuffled');
+    });
+    document.getElementById('btn-queue-clear').addEventListener('click', () => {
+      state.queue = [];
+      saveState();
+      renderQueue();
+      showToast('Queue cleared');
+    });
+    document.getElementById('queue-list').addEventListener('click', (e) => {
+      const playEl = e.target.closest('[data-q-play]');
+      if (playEl) {
+        const idx = Number(playEl.dataset.qPlay);
+        const [item] = state.queue.splice(idx, 1);
+        saveState();
+        loadSong(item.code, true, item.singer);
+        if (window.innerWidth < 1024) setMobileTab('stage');
+        return;
+      }
+      const upEl = e.target.closest('[data-q-up]');
+      if (upEl) {
+        const idx = Number(upEl.dataset.qUp);
+        if (idx > 0) {
+          [state.queue[idx - 1], state.queue[idx]] = [state.queue[idx], state.queue[idx - 1]];
+          saveState(); renderQueue();
+        }
+        return;
+      }
+      const downEl = e.target.closest('[data-q-down]');
+      if (downEl) {
+        const idx = Number(downEl.dataset.qDown);
+        if (idx < state.queue.length - 1) {
+          [state.queue[idx + 1], state.queue[idx]] = [state.queue[idx], state.queue[idx + 1]];
+          saveState(); renderQueue();
+        }
+        return;
+      }
+      const delEl = e.target.closest('[data-q-del]');
+      if (delEl) {
+        state.queue.splice(Number(delEl.dataset.qDel), 1);
+        saveState(); renderQueue();
+      }
+    });
+
+    // History interactions
+    document.getElementById('btn-history-clear').addEventListener('click', () => {
+      state.history = [];
+      saveState();
+      renderHistory();
+    });
+    document.getElementById('history-list').addEventListener('click', (e) => {
+      const playBtn = e.target.closest('[data-play-code]');
+      if (playBtn) {
+        loadSong(playBtn.dataset.playCode, true);
+        if (window.innerWidth < 1024) setMobileTab('stage');
+      }
+    });
+
+    // Add Custom Song Modal
+    const modal = document.getElementById('add-song-modal');
+    const closeModal = () => modal.classList.add('hidden');
+    document.getElementById('btn-open-add-song').addEventListener('click', () => modal.classList.remove('hidden'));
+    document.getElementById('btn-close-add-song').addEventListener('click', closeModal);
+    document.getElementById('btn-cancel-add-song').addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+    document.getElementById('add-song-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const title = document.getElementById('custom-title').value.trim();
+      const artist = document.getElementById('custom-artist').value.trim();
+      const genre = document.getElementById('custom-genre').value;
+      const bpm = document.getElementById('custom-bpm').value;
+      const prog = document.getElementById('custom-prog').value;
+      const lyrics = document.getElementById('custom-lyrics').value.trim();
+      const fileInput = document.getElementById('custom-audio-file');
+      const file = fileInput.files && fileInput.files[0];
+      const audioUrl = file ? URL.createObjectURL(file) : null;
+
+      if (!title || !artist || !lyrics) return;
+
+      const spec = createCustomSongSpec(title, artist, genre, bpm, prog, lyrics, audioUrl);
+      const built = buildSong(spec);
+      state.songs.push(built);
+      // Persist spec (without ephemeral objectURL)
+      state.customSpecs.push({ ...spec, audioUrl: null });
+      saveState();
+
+      renderGenreFilters();
+      renderSongbook();
+      addToQueue(built.code, false);
+      loadSong(built.code, false);
+      e.target.reset();
+      closeModal();
+      showToast(`Added custom song #${built.code} "${built.title}"`);
+    });
+
+    // Keyboard shortcuts (Space to play/pause, Keypad digits when Keypad is active)
+    window.addEventListener('keydown', (e) => {
+      const tag = document.activeElement && document.activeElement.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        togglePlayPause();
+      } else if (e.key === 'r' || e.key === 'R') {
+        seekToBeat(0); resetScoring(); startPlayback();
+      } else if (e.key === 'n' || e.key === 'N') {
+        playNextFromQueue(true);
+      } else if (state.activeDeckTab === 'keypad' || state.activeMobileTab === 'keypad') {
+        if (/^\d$/.test(e.key)) handleKeypadKey(e.key);
+        else if (e.key === 'Backspace') handleKeypadKey('BACK');
+        else if (e.key === 'Escape') handleKeypadKey('CLR');
+        else if (e.key === 'Enter') {
+          const match = resolveKeypadMatch();
+          if (match) {
+            addToQueue(match.code, false);
+            state.keypadDigits = '';
+            renderKeypad();
+          }
+        }
+      }
+    });
+
+    // Theme & Resize Sync
+    window.addEventListener('themechange', drawPitchCanvas);
+    window.addEventListener('resize', applyResponsiveVisibility);
+
+    // Theme Toggle & Share Link (Standalone Web Deployment)
+    try {
+      if (localStorage.getItem("songbox_theme") === "light") {
+        document.documentElement.classList.add("light");
+      }
+    } catch {}
+    document.getElementById("btn-toggle-theme").addEventListener("click", () => {
+      const isLight = document.documentElement.classList.toggle("light");
+      try { localStorage.setItem("songbox_theme", isLight ? "light" : "dark"); } catch {}
+      window.dispatchEvent(new Event("themechange"));
+    });
+    document.getElementById("btn-share-link").addEventListener("click", async () => {
+      const url = window.location.href;
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: "Songbox — Karaoke Console", text: "Come sing with me on Songbox!", url });
+          return;
+        } catch {}
+      }
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast("Link copied — share with friends!");
+      } catch {
+        showToast("Copy this URL from your address bar to share");
+      }
+    });
+
+    // =========================================================================
+    // 12. INITIALIZATION
+    // =========================================================================
+    renderGenreFilters();
+    renderSongbook();
+    renderKeypad();
+    renderQueue();
+    renderHistory();
+    setDeckTab('songbook');
+    setMobileTab('stage');
+    updateStageMetadata();
+    updateMixerReadouts();
+    updateMicUI();
+    updatePlayButtons();
+    renderStageFrame();
+    applyResponsiveVisibility();
+  })();
+  </script>
+</body>
+</html>
